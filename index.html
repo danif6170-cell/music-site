@@ -534,6 +534,8 @@
     #relayBox{z-index:980 !important}
     #whBox{position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}
     #whBox[hidden]{display:none}
+    #webVid{display:block;width:100%;padding:9px;border:0;background:#c62828;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
+    #webVid[hidden]{display:none}
     #webBox{position:fixed;inset:0;z-index:950;background:var(--bg,#fff);display:flex;flex-direction:column}
     #webBox[hidden]{display:none}
     .webbar{display:flex;gap:6px;padding:8px;align-items:center;border-bottom:1px solid #ccc}
@@ -816,6 +818,7 @@
       <button type="button" id="webFull" title="דפדפן מלא – כרום אמיתי (JavaScript, התחברויות)">🖥️</button>
     </div>
     <div id="webStat"></div>
+    <button type="button" id="webVid" hidden>🎬 נגן את הסרטון שבכתבה</button>
     <iframe id="webFrame" sandbox="allow-same-origin allow-popups allow-forms" referrerpolicy="no-referrer"></iframe>
     <div id="rbWrap" hidden tabindex="0"><img id="rbImg" alt="" draggable="false"></div>
     <div id="rbKeys" hidden><input id="rbType" placeholder="⌨️ הקלד כאן ושלח לאתר..." autocomplete="off"><button type="button" id="rbSend">שלח</button><button type="button" data-k="Enter">↵</button><button type="button" data-k="Backspace">⌫</button><button type="button" data-k="Tab">⇥</button><button type="button" id="rbVid" title="וידאו עם קול – הסרטון שבכתבה נפתח על כל המסך">🎬 וידאו</button><button type="button" id="rbFocus" title="להגדיל את הסרטון שבכתבה / לחזור לכתבה">📺 רק הסרטון</button><button type="button" id="rbUp">▲</button><button type="button" id="rbDown">▼</button></div>
@@ -3282,6 +3285,24 @@
     $('waGo').onclick = waSendNow;
     $('waText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); waSendNow(); } };
 
+    // 🎬 מחפשים סרטון בכתבה (לפני שמוחקים את הסקריפטים) – ומנגנים אותו דרך שרת השידור
+    function webFindVideo(doc, html, base, pageUrl) {
+      const c = [], add = u => { u = webAbs(String(u || '').trim(), base); if (u && /^https?:/i.test(u) && !c.includes(u)) c.push(u); };
+      doc.querySelectorAll('video[src],video source[src],audio[src]').forEach(e => add(e.getAttribute('src')));
+      doc.querySelectorAll('meta[property^="og:video"],meta[name="twitter:player:stream"]').forEach(m => { if (/\.(m3u8|mp4|webm)|video/i.test(m.content)) add(m.content); });
+      doc.querySelectorAll('iframe[src]').forEach(f => { const u = f.getAttribute('src'); if (/youtube|youtu\.be|vimeo|kaltura|jwplayer|brightcove|dailymotion|player|video|embed/i.test(u)) add(u); });
+      const txt = html.replace(/\\\//g, '/');
+      (txt.match(/https?:\/\/[^"'\s<>\\]+?\.(?:m3u8|mp4)(?:\?[^"'\s<>\\]*)?/gi) || []).slice(0, 10).forEach(add);
+      (txt.match(/youtube(?:-nocookie)?\.com\/embed\/[\w-]{11}/gi) || []).slice(0, 3).forEach(u => add('https://www.' + u.replace(/^www\./, '')));
+      const m3 = c.find(u => /\.m3u8/i.test(u)), mp4 = c.find(u => /\.mp4/i.test(u)), yt = c.find(u => /youtube|youtu\.be/i.test(u));
+      // אם אין קישור ישיר – נותנים לשרת לחפש בדף עצמו (הוא מכיר הרבה נגנים)
+      if (!c.length && !/<video|player|video|וידאו|סרטון/i.test(html)) { WEB.vid = null; return; }
+      WEB.vid = { url: m3 || mp4 || yt || c[0] || pageUrl, ref: pageUrl, title: (doc.title || '').trim().slice(0, 80) || 'סרטון', direct: c.length > 0 };
+      $('webVid').textContent = c.length ? '🎬 נגן את הסרטון שבכתבה' : '🎬 יש סרטון בכתבה? נסה לנגן';
+      $('webVid').hidden = false;
+    }
+    $('webVid').onclick = () => { if (WEB.vid) relayWatch({ name: WEB.vid.title, vod: WEB.vid }); };
+
     // 🕘 היסטוריית גלישה של המשתמשים (מנהל)
     async function webHistShow(email, name) {
       $('whBox').hidden = false; $('whTitle').textContent = '🕘 גלישה' + (name ? ' – ' + name : ' – כל המשתמשים'); $('whList').innerHTML = '⏳';
@@ -3373,7 +3394,7 @@
       } catch (e) {}
       if (WEB.cur && !noHist) WEB.hist.push(WEB.cur);
       WEB.urls.forEach(u => URL.revokeObjectURL(u)); WEB.urls = [];
-      $('webUrl').value = url; webStat('⏳ טוען...');
+      $('webUrl').value = url; webStat('⏳ טוען...'); $('webVid').hidden = true;
       let r;
       try { r = await api({ action: 'web', url, post, page: true }); } catch (e) { webStat('❌ ' + e.message); return; }
       WEB.cur = r.url; $('webUrl').value = r.url;
@@ -3392,6 +3413,7 @@
       }
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const base = webAbs((doc.querySelector('base[href]') || {}).getAttribute ? doc.querySelector('base[href]').getAttribute('href') : '', r.url) || r.url;
+      webFindVideo(doc, html, base, r.url);
       doc.querySelectorAll('script,iframe,object,embed,meta[http-equiv],base,link[rel=preload],link[rel=modulepreload]').forEach(e => e.remove());
       doc.querySelectorAll('noscript').forEach(n => { const d = doc.createElement('div'); d.innerHTML = n.innerHTML; n.replaceWith(d); });
       doc.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => { if (/^on/i.test(a.name)) e.removeAttribute(a.name); }));
@@ -3664,7 +3686,7 @@
     const rlStat = t => { const e = $('rlStat'); if (/^<button/.test(t)) e.innerHTML = t; else e.textContent = t; };
     async function relayWatch(c) {
       openTools(false); pa.pause(); ytStop();
-      $('relayBox').hidden = false; $('rlTitle').textContent = '📡 ' + c.name + ' – שידור חי';
+      $('relayBox').hidden = false; $('rlTitle').textContent = c.vod ? '🎬 ' + c.name : '📡 ' + c.name + ' – שידור חי';
       RL.c = c;
       try { await loadHls(); } catch (e) { rlStat('❌ ' + e.message); return; }
       if (!window.Hls.isSupported()) { rlStat('❌ הדפדפן הזה לא תומך בנגן'); return; }
@@ -3674,7 +3696,7 @@
       relayKill(false);
       rlStat('⏳ מפעיל את שרת השידור... (בערך דקה עד שהתמונה מופיעה)');
       let r;
-      try { r = RL.c.rb ? await api({ action: 'rbVideo' }) : await api({ action: 'relayStart', ch: RL.c.ch, quality: LS.get('q_video') === '480' ? '480' : '360' }); }
+      try { r = RL.c.rb ? await api({ action: 'rbVideo' }) : RL.c.vod ? await api({ action: 'webVideo', url: RL.c.vod.url, ref: RL.c.vod.ref, title: RL.c.vod.title, quality: LS.get('q_video') === '480' ? '480' : '360' }) : await api({ action: 'relayStart', ch: RL.c.ch, quality: LS.get('q_video') === '480' ? '480' : '360' }); }
       catch (e) { rlStat('❌ ' + e.message); return; }
       RL.rid = r.rid; RL.t0 = Date.now(); RL.cache = {};
       const myRid = r.rid;
