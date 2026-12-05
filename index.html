@@ -3553,10 +3553,11 @@
     $('openWeb').onclick = async () => {
       // משתמש (לא מנהל) – אישור חד-פעמי לפני שימוש בדפדפן בלי סינון
       if (ME && ME.role !== 'admin' && !ME.webConsent) {
-        if (!confirm('🌐 דפדפן ללא סינון\n\nהדפדפן הזה פותח אתרים בלי שום סינון (גם לא של נטפרי), כולל תמונות.\nהגישה ניתנה לך על ידי המנהל לזמן מוגבל.\n👁️ שים לב: המנהל יכול לראות את היסטוריית הגלישה שלך (כתובות האתרים).\n\nאני מעל גיל 18, ואני מאשר/ת את כל זה.')) return;
+        if (!confirm('🌐 דפדפן עוקף נטפרי\n\nהדפדפן הזה פותח אתרים בלי הסינון של נטפרי, כולל תמונות (יש בו סינון משלו לפי הרמה שהמנהל קבע).\nהגישה ניתנה לך על ידי המנהל לזמן מוגבל.\n👁️ שים לב: המנהל יכול לראות את היסטוריית הגלישה שלך (כתובות האתרים).\n\nאני מעל גיל 18, ואני מאשר/ת את כל זה.')) return;
         try { await api({ action: 'webConsent' }); ME.webConsent = true; } catch (e) { return alert(e.message); }
       }
       $('webBox').hidden = false; if (!WEB.cur) $('webUrl').focus();
+      vwWarm();   // ⚡ מדליקים מראש את שרת הווידאו – כדי שסרטון יתחיל מהר
     };
     $('webClose').onclick = () => { $('webBox').hidden = true; if (RBX.on) { clearTimeout(RBX.t); api({ action: 'rbStop' }).catch(() => {}); rbOn(false); } };
     $('webBack').onclick = () => { if (RBX.on) return rbCmd({ t: 'back' }); const u = WEB.hist.pop(); if (u) webOpen(u, null, true); };
@@ -3714,7 +3715,9 @@
     // ===== 📺 שידור חי
     let LIVE = [];
     const LIVE_SUGG = ['עכשיו 14', 'כאן חדשות', 'i24NEWS עברית', 'חדשות 12', 'חדשות 13'];
+    const vwWarm = () => api({ action: 'vwWarm' }).catch(() => {});
     async function drawLive() {
+      if (ME && ME.role === 'admin') vwWarm();
       const adm = !!(ME && ME.role === 'admin');
       $('liveAdmin').hidden = !adm;
       try { LIVE = (await api({ action: 'liveList' })).list; } catch (e) { $('liveList').textContent = '❌ ' + e.message; return; }
@@ -3782,16 +3785,17 @@
       RL.rid = r.rid; RL.t0 = Date.now(); RL.cache = {};
       const myRid = r.rid;
       // מחכים שיגיעו 3 קטעים ראשונים
-      for (let i = 0; i < 90 && RL.rid === myRid; i++) {
+      for (let i = 0; i < 150 && RL.rid === myRid; i++) {
         let g; try { g = await api({ action: 'relayGet', rid: myRid }); } catch (e) { g = {}; }
         if (g.end && g.end !== 'ended') { rlStat(g.end); return; }
-        if (g.last >= 2) break;
-        rlStat('⏳ מתחבר לשידור' + '.'.repeat(i % 4) + (g.last >= 0 ? ' (' + (g.last + 1) + '/3)' : ''));
-        await new Promise(res => setTimeout(res, 2000));
+        const need = RL.c.vod ? 2 : 3;
+        if (g.last >= need - 1) break;
+        rlStat((r.fast ? '⚡ ' : '⏳ ') + 'מתחבר' + '.'.repeat(i % 4) + (g.last >= 0 ? ' (' + (g.last + 1) + '/' + need + ')' : '') + (r.fast || i < 8 ? '' : ' – השרת נדלק, בפעם הבאה יהיה מהיר'));
+        await new Promise(res => setTimeout(res, r.fast ? 800 : 1500));
       }
       if (RL.rid !== myRid) return;
       rlStat('');
-      const hls = new window.Hls({ loader: RelayLoader, liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 8,
+      const hls = new window.Hls({ loader: RelayLoader, liveSyncDurationCount: RL.c.vod ? 1 : 3, startPosition: RL.c.vod ? 0 : -1, liveMaxLatencyDurationCount: 8,
                                    maxBufferLength: 20, manifestLoadingMaxRetry: 20, levelLoadingMaxRetry: 20, fragLoadingMaxRetry: 10,
                                    fragLoadingRetryDelay: 1500, levelLoadingRetryDelay: 1500 });
       RL.hls = hls;
