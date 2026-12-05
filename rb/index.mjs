@@ -36,6 +36,24 @@ const guard = p => { if (blocker) blocker.enableBlockingInPage(p).catch(() => {}
 let page = ctx.pages()[0] || await ctx.newPage();
 ctx.pages().forEach(guard);
 ctx.on('page', p => { guard(p); page = p; });          // חלון חדש (קישור עם target) – עוברים אליו
+
+// 🛡️ סינון: כל מעבר דף נבדק מול הבוט; דף חסום מוחלף מיד בהודעה. ברמה מחמירה – תמונות מטושטשות.
+let LVL = 0;
+const BLOCK_HTML = r => '<html dir="rtl"><body style="font-family:Arial;background:#fff3f3;display:grid;place-items:center;height:95vh;margin:0"><div style="text-align:center"><div style="font-size:70px">🛡️</div><h2>הדף נחסם</h2><p style="font-size:18px">' + String(r).replace(/[<>&]/g, '') + '</p></div></body></html>';
+const BLUR_CSS = 'img,picture,svg image,[style*="background-image"],canvas{filter:blur(28px) grayscale(1)!important}';
+async function guardNav(p, f) {
+  if (f !== p.mainFrame()) return;
+  const u = f.url(); if (!/^https?:/i.test(u)) return;
+  const r = await api({ action: 'rbCheck', url: u });
+  if (typeof r.lvl === 'number') LVL = r.lvl;
+  if (r.block) { log('blocked', u); await p.goto('about:blank').catch(() => {}); await p.setContent(BLOCK_HTML(r.block)).catch(() => {}); return; }
+  if (r.safe) { await p.goto(r.safe).catch(() => {}); return; }
+}
+const hook = p => {
+  p.on('framenavigated', f => guardNav(p, f).catch(() => {}));
+  p.on('load', () => { if (LVL >= 2) p.addStyleTag({ content: BLUR_CSS }).catch(() => {}); });
+};
+ctx.pages().forEach(hook); ctx.on('page', hook);
 await page.goto('https://www.google.com/', { timeout: 30000 }).catch(() => {});
 
 let lastHash = '', lastShot = 0, size = { w: 1000, h: 700 };
@@ -45,7 +63,8 @@ async function shot(force) {
     const h = crypto.createHash('md5').update(buf).digest('hex');
     if (!force && h === lastHash) return;
     lastHash = h; lastShot = Date.now();
-    await api({ action: 'rbShot', x: xor(buf), url: page.url(), title: await page.title().catch(() => ''), w: size.w, h: size.h });
+    const rr = await api({ action: 'rbShot', x: xor(buf), url: page.url(), title: await page.title().catch(() => ''), w: size.w, h: size.h });
+    if (rr && rr.block) { lastHash = ''; await page.goto('about:blank').catch(() => {}); await page.setContent(BLOCK_HTML(rr.block)).catch(() => {}); }
   } catch (e) { log('shot', e.message); }
 }
 async function run(c) {
@@ -166,6 +185,7 @@ log('ready');
 while (Date.now() - t0 < RUN_MS) {
   const r = await api({ action: 'rbPoll' });
   if (r.stop) { log('stop'); break; }
+  if (typeof r.lvl === 'number' && r.lvl !== LVL) { LVL = r.lvl; if (LVL >= 2) page.addStyleTag({ content: BLUR_CSS }).catch(() => {}); }
   if (r.vrid && (!vid || vid.rid !== r.vrid) && !(globalThis.doneV || new Set()).has(r.vrid)) { (globalThis.doneV = globalThis.doneV || new Set()).add(r.vrid); vid0geom = await pageGeom(); log('geom', JSON.stringify(vid0geom)); if (!focused) focused = await focusVideo(true); startVideo(r.vrid); }
   if (r.size && (r.size.w !== size.w || r.size.h !== size.h)) { size = r.size; await page.setViewportSize({ width: size.w, height: size.h }).catch(() => {}); }
   for (const c of r.cmds || []) { try { await run(c); } catch (e) { log('cmd', c.t, e.message); } }
