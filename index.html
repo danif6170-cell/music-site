@@ -728,12 +728,13 @@
   <!-- ===== ✈️ טלגרם (קריאה בלבד) ===== -->
   <div class="panel-bg" id="tgBg"></div>
   <aside class="panel" id="tgp">
-    <h2>✈️ ערוצי טלגרם <button class="icon-btn" id="closeTg" type="button">✕</button></h2>
+    <h2>✈️ ערוצי טלגרם <button class="icon-btn" id="tgRefresh" type="button" title="רענון">🔄</button><button class="icon-btn" id="closeTg" type="button">✕</button></h2>
     <div class="help">ערוצים ציבוריים לקריאה בלבד – בלי חשבון טלגרם ובלי אפליקציה.</div>
     <input class="pin" id="tgAdd" placeholder="➕ שם ערוץ / קישור t.me / ‎@name (ואז Enter)">
     <div class="tgchips" id="tgChips"></div>
     <div class="switch"><span>📧 לשלוח לי למייל כל שעה את ההודעות החדשות</span><input type="checkbox" id="tgMail"></div>
     <div class="switch"><span>🖼️ להציג תמונות אוטומטית</span><input type="checkbox" id="tgImgs"></div>
+    <button type="button" class="pbtn primary" id="tgNew" hidden style="position:sticky;top:0;z-index:2"></button>
     <div id="tgFeed"></div>
   </aside>
 
@@ -2982,7 +2983,7 @@
     };
 
     /* ================= ✈️ טלגרם ================= */
-    const TG = { list: [], cur: null, oldest: null };
+    const TG = { list: [], cur: null, oldest: null, newest: 0, timer: null };
     const openTgP = o => { $('tgp').classList.toggle('open', o); $('tgBg').classList.toggle('open', o); };
     $('openTg').onclick = async () => {
       openTgP(true);
@@ -3042,10 +3043,28 @@
       try { await api({ action: 'tgMail', on: e.target.checked }); toast(e.target.checked ? '📧 כל שעה יגיע אליך מייל עם ההודעות החדשות' : '📧 המיילים כובו'); }
       catch (er) { alert(er.message); e.target.checked = !e.target.checked; }
     };
+    // 🔄 רענון: כפתור, ובדיקה אוטומטית כל 30 שניות כשהחלון פתוח
+    async function tgCheckNew() {
+      clearTimeout(TG.timer);
+      if (!$('tgp').classList.contains('open') || !TG.cur) return;
+      try {
+        const u = TG.cur, r = await api({ action: 'tgFeed', u });
+        const n = r.posts.filter(p => p.id > TG.newest).length;
+        if (n && TG.cur === u) {
+          if ($('tgp').scrollTop < 150) { await tgOpen(u); toast('🆕 ' + n + ' הודעות חדשות'); }
+          else { $('tgNew').textContent = '🆕 ' + n + ' הודעות חדשות – לחץ להצגה'; $('tgNew').hidden = false; }
+        }
+      } catch (e) {}
+      TG.timer = setTimeout(tgCheckNew, 30000);
+    }
+    $('tgRefresh').onclick = () => { if (TG.cur) tgOpen(TG.cur); };
+    $('tgNew').onclick = () => { $('tgp').scrollTop = 0; tgOpen(TG.cur); };
+    new MutationObserver(() => { if ($('tgp').classList.contains('open')) { clearTimeout(TG.timer); TG.timer = setTimeout(tgCheckNew, 30000); } else clearTimeout(TG.timer); })
+      .observe($('tgp'), { attributes: true, attributeFilter: ['class'] });
     async function tgOpen(u, more) {
       TG.cur = u;
       document.querySelectorAll('#tgChips button').forEach(b => b.classList.toggle('on', b.dataset.u === u));
-      if (!more) { $('tgFeed').innerHTML = '<div class="muted">⏳ טוען...</div>'; TG.oldest = null; }
+      if (!more) { $('tgFeed').innerHTML = '<div class="muted">⏳ טוען...</div>'; TG.oldest = null; TG.newest = 0; $('tgNew').hidden = true; }
       try {
         const r = await api({ action: 'tgFeed', u, before: more ? TG.oldest : undefined });
         if (TG.cur !== u) return;
@@ -3066,7 +3085,7 @@
         }
         const old = $('tgFeed').querySelector('.tgmore'); if (old) old.remove();
         r.posts.forEach(p => {
-          TG.oldest = TG.oldest ? Math.min(TG.oldest, p.id) : p.id;
+          TG.oldest = TG.oldest ? Math.min(TG.oldest, p.id) : p.id; TG.newest = Math.max(TG.newest, p.id);
           const d = document.createElement('div'); d.className = 'tgpost';
           d.innerHTML = '<div class="tm">' + (p.date ? new Date(p.date).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') +
             (p.fwd ? ' · הועבר מ: ' + esc(p.fwd) : '') + (p.video && !p.vurl ? ' · 🎬 סרטון גדול – לא ניתן להציג כאן' : '') + '</div>' +
