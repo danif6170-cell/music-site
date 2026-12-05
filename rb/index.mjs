@@ -22,6 +22,7 @@ const xor = buf => { const b = Buffer.from(buf); for (let i = 0; i < b.length; i
 const ctx = await chromium.launchPersistentContext('profile', {
   channel: process.env.RB_CHANNEL === undefined ? 'chrome' : (process.env.RB_CHANNEL || undefined), headless: !!process.env.RB_HEADLESS, viewport: { width: 1000, height: 700 }, locale: 'he-IL', timezoneId: 'Asia/Jerusalem',
   executablePath: process.env.RB_EXEC || undefined,
+  proxy: process.env.WARP === '1' ? { server: 'socks5://127.0.0.1:40000' } : undefined,
   args: ['--disable-blink-features=AutomationControlled', '--no-first-run', '--no-default-browser-check']
 });
 let page = ctx.pages()[0] || await ctx.newPage();

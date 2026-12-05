@@ -23,6 +23,18 @@ jobs:
           path: rb/profile
           key: rb-profile-${{ github.run_id }}
           restore-keys: rb-profile-
+      - name: Start WARP (Cloudflare network – helps with protected sites)
+        continue-on-error: true
+        run: |
+          mkdir -p ~/wb && cd ~/wb
+          curl -fsSL https://github.com/whyvl/wireproxy/releases/latest/download/wireproxy_linux_amd64.tar.gz | tar xz wireproxy
+          curl -fsSL -o wgcf "$(curl -fsSL https://api.github.com/repos/ViRb3/wgcf/releases/latest | grep -o 'https://[^"]*linux_amd64"' | tr -d '"' | head -1)"
+          chmod +x wgcf
+          ./wgcf register --accept-tos >/dev/null && ./wgcf generate >/dev/null
+          printf 'WGConfig = %s/wgcf-profile.conf\n\n[Socks5]\nBindAddress = 127.0.0.1:40000\n' "$PWD" > wp.conf
+          nohup ./wireproxy -c wp.conf > wp.log 2>&1 &
+          sleep 4
+          curl -s --max-time 10 --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep warp= && echo "WARP=1" >> $GITHUB_ENV
       - name: Run browser
         working-directory: rb
         run: xvfb-run -a -s "-screen 0 1400x1000x24" node index.mjs
