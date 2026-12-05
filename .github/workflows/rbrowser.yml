@@ -35,6 +35,12 @@ jobs:
           nohup ./wireproxy -c wp.conf > wp.log 2>&1 &
           sleep 4
           curl -s --max-time 10 --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep warp= && echo "WARP=1" >> $GITHUB_ENV
+      - name: Audio + video tools
+        continue-on-error: true
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          which pulseaudio || sudo apt-get install -y -qq pulseaudio
+          pulseaudio -D --exit-idle-time=-1 && sleep 1 && pactl load-module module-null-sink sink_name=vs && pactl set-default-sink vs && echo "PULSE_OK=1" >> $GITHUB_ENV
       - name: Run browser
         working-directory: rb
         run: xvfb-run -a -s "-screen 0 1400x1000x24" node index.mjs

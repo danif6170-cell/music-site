@@ -531,6 +531,7 @@
     #waMsgs img{max-width:100%;border-radius:8px;display:block;margin-top:4px}
     .wasend{display:flex;gap:6px;margin-top:6px;align-items:stretch}.wasend textarea{flex:1;min-width:0;margin:0}.wasend .pbtn,.wahead .pbtn{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}
     #waMsgs .wm .pbtn{width:auto;margin:4px 0 0;padding:4px 10px;color:#111;background:#fff;border:1px solid #ccc}
+    #relayBox{z-index:980 !important}
     #webBox{position:fixed;inset:0;z-index:950;background:var(--bg,#fff);display:flex;flex-direction:column}
     #webBox[hidden]{display:none}
     .webbar{display:flex;gap:6px;padding:8px;align-items:center;border-bottom:1px solid #ccc}
@@ -809,7 +810,7 @@
     <div id="webStat"></div>
     <iframe id="webFrame" sandbox="allow-same-origin allow-popups allow-forms" referrerpolicy="no-referrer"></iframe>
     <div id="rbWrap" hidden tabindex="0"><img id="rbImg" alt="" draggable="false"></div>
-    <div id="rbKeys" hidden><input id="rbType" placeholder="⌨️ הקלד כאן ושלח לאתר..." autocomplete="off"><button type="button" id="rbSend">שלח</button><button type="button" data-k="Enter">↵</button><button type="button" data-k="Backspace">⌫</button><button type="button" data-k="Tab">⇥</button><button type="button" id="rbUp">▲</button><button type="button" id="rbDown">▼</button></div>
+    <div id="rbKeys" hidden><input id="rbType" placeholder="⌨️ הקלד כאן ושלח לאתר..." autocomplete="off"><button type="button" id="rbSend">שלח</button><button type="button" data-k="Enter">↵</button><button type="button" data-k="Backspace">⌫</button><button type="button" data-k="Tab">⇥</button><button type="button" id="rbVid" title="וידאו עם קול (עיכוב של כמה שניות)">🎬 וידאו</button><button type="button" id="rbUp">▲</button><button type="button" id="rbDown">▼</button></div>
   </div>
   <div id="relayBox" hidden><div class="rlbox">
     <div class="rlhead"><b id="rlTitle">📡</b><button type="button" class="icon-btn" id="rlClose">✕</button></div>
@@ -3299,6 +3300,7 @@
     $('rbType').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const t = $('rbType').value; $('rbType').value = '';
       api({ action: 'rbCmd', cmds: (t ? [{ t: 'type', text: t }] : []).concat([{ t: 'key', key: 'Enter' }]), seq: RBX.seq }).then(rbShow).catch(() => {}); } };
     $('rbKeys').querySelectorAll('[data-k]').forEach(b => b.onclick = () => rbCmd({ t: 'key', key: b.dataset.k }));
+    $('rbVid').onclick = () => relayWatch({ name: 'דפדפן מלא', rb: true });
     $('rbUp').onclick = () => rbCmd({ t: 'scroll', dy: -500 });
     $('rbDown').onclick = () => rbCmd({ t: 'scroll', dy: 500 });
 
@@ -3617,7 +3619,7 @@
       relayKill(false);
       rlStat('⏳ מפעיל את שרת השידור... (בערך דקה עד שהתמונה מופיעה)');
       let r;
-      try { r = await api({ action: 'relayStart', ch: RL.c.ch, quality: LS.get('q_video') === '480' ? '480' : '360' }); }
+      try { r = RL.c.rb ? await api({ action: 'rbVideo' }) : await api({ action: 'relayStart', ch: RL.c.ch, quality: LS.get('q_video') === '480' ? '480' : '360' }); }
       catch (e) { rlStat('❌ ' + e.message); return; }
       RL.rid = r.rid; RL.t0 = Date.now(); RL.cache = {};
       const myRid = r.rid;
