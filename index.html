@@ -818,7 +818,7 @@
     <div id="webStat"></div>
     <iframe id="webFrame" sandbox="allow-same-origin allow-popups allow-forms" referrerpolicy="no-referrer"></iframe>
     <div id="rbWrap" hidden tabindex="0"><img id="rbImg" alt="" draggable="false"></div>
-    <div id="rbKeys" hidden><input id="rbType" placeholder="⌨️ הקלד כאן ושלח לאתר..." autocomplete="off"><button type="button" id="rbSend">שלח</button><button type="button" data-k="Enter">↵</button><button type="button" data-k="Backspace">⌫</button><button type="button" data-k="Tab">⇥</button><button type="button" id="rbVid" title="וידאו עם קול (עיכוב של כמה שניות)">🎬 וידאו</button><button type="button" id="rbUp">▲</button><button type="button" id="rbDown">▼</button></div>
+    <div id="rbKeys" hidden><input id="rbType" placeholder="⌨️ הקלד כאן ושלח לאתר..." autocomplete="off"><button type="button" id="rbSend">שלח</button><button type="button" data-k="Enter">↵</button><button type="button" data-k="Backspace">⌫</button><button type="button" data-k="Tab">⇥</button><button type="button" id="rbVid" title="וידאו עם קול – הסרטון שבכתבה נפתח על כל המסך">🎬 וידאו</button><button type="button" id="rbFocus" title="להגדיל את הסרטון שבכתבה / לחזור לכתבה">📺 רק הסרטון</button><button type="button" id="rbUp">▲</button><button type="button" id="rbDown">▼</button></div>
   </div>
   <div id="relayBox" hidden><div class="rlbox">
     <div class="rlhead"><b id="rlTitle">📡</b><button type="button" class="icon-btn" id="rlClose">✕</button></div>
@@ -3347,6 +3347,8 @@
       api({ action: 'rbCmd', cmds: (t ? [{ t: 'type', text: t }] : []).concat([{ t: 'key', key: 'Enter' }]), seq: RBX.seq }).then(rbShow).catch(() => {}); } };
     $('rbKeys').querySelectorAll('[data-k]').forEach(b => b.onclick = () => rbCmd({ t: 'key', key: b.dataset.k }));
     $('rbVid').onclick = () => relayWatch({ name: 'דפדפן מלא', rb: true });
+    RBX.foc = false;
+    $('rbFocus').onclick = () => { RBX.foc = !RBX.foc; $('rbFocus').textContent = RBX.foc ? '📰 חזרה לכתבה' : '📺 רק הסרטון'; rbCmd({ t: 'vfocus', on: RBX.foc }); };
     $('rbUp').onclick = () => rbCmd({ t: 'scroll', dy: -500 });
     $('rbDown').onclick = () => rbCmd({ t: 'scroll', dy: 500 });
 
