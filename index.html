@@ -1473,11 +1473,19 @@
           '<div style="font-size:13px">🎤 ' + sgText(u.singers) + '</div>' +
           '<div class="muted" style="font-size:12px">' + (Math.max(u.seen || 0, u.last || 0) ? 'פעיל לאחרונה: ' + when(Math.max(u.seen || 0, u.last || 0)) +
             (u.last ? ' · התחבר: ' + when(u.last) : '') : 'עוד לא נכנס') + '</div>' +
-          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button>' +
+          (u.tempUntil ? '<div style="font-size:13px;color:#d97706;font-weight:700">⏱️ גישה מלאה עד ' + new Date(u.tempUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
+          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button><button type="button" class="tg">⏱️ גישה זמנית</button>' +
           '<button type="button" class="tg">' + (u.on ? '⛔ חסום' : '✅ הפעל') + '</button>' +
           '<button type="button" class="del">🗑️ מחק</button></div>';
         d.querySelector('.ed').onclick = () => fillUser(u);
         d.querySelector('.ac').onclick = () => showActivity(u, d);
+        d.querySelector('.tg').onclick = async () => {
+          const a = prompt('⏱️ גישה מלאה לכל הפונקציות – לכמה שעות?\n(למשל 1, 3, 24 · 0 = ביטול)', u.tempUntil ? '0' : '1');
+          if (a === null) return;
+          const h = parseFloat(a); if (isNaN(h) || h < 0) return alert('מספר שעות לא תקין');
+          try { await api({ action: 'tempGrant', email: u.email, hours: h }); toast(h ? '⏱️ ניתנה גישה מלאה ל-' + h + ' שעות' : '⏱️ הגישה הזמנית בוטלה'); loadUsers(); }
+          catch (e) { alert(e.message); }
+        };
         d.querySelector('.va').onclick = async () => {
           const w = window.open('', '_blank');           // נפתח מיד (אחרת הדפדפן חוסם חלון קופץ)
           try { const r = await api({ action: 'viewAs', email: u.email }); w.location.href = location.pathname + '?imp=' + r.token; }
