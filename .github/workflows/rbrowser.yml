@@ -3,7 +3,7 @@ on:
   repository_dispatch:
     types: [rbrowser]
 concurrency:
-  group: rbrowser
+  group: rbrowser-${{ github.event.client_payload.uid }}
   cancel-in-progress: false
 jobs:
   browser:
@@ -21,8 +21,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: rb/profile
-          key: rb-profile-${{ github.run_id }}
-          restore-keys: rb-profile-
+          key: rb-profile-${{ github.event.client_payload.uid }}x-${{ github.run_id }}
+          restore-keys: rb-profile-${{ github.event.client_payload.uid }}x-
       - name: Start WARP (Cloudflare network – helps with protected sites)
         continue-on-error: true
         run: |
@@ -49,4 +49,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: rb/profile
-          key: rb-profile-${{ github.run_id }}
+          key: rb-profile-${{ github.event.client_payload.uid }}x-${{ github.run_id }}

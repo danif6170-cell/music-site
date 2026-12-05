@@ -1262,7 +1262,7 @@
       // 🧰 כלים – רק למנהל או למי שהמנהל אישר לו
       const tools = admin || f.includes('tools');
       $('openTools').style.display = tools ? '' : 'none';
-      $('openWeb').style.display = admin && !IMP ? '' : 'none';
+      $('openWeb').style.display = (admin || (ME.webUntil || 0) > Date.now()) && !IMP ? '' : 'none';
       $('todayBar').style.display = tools ? '' : 'none';
       if (!tools) { $('tools').classList.remove('open'); $('toolsBg').classList.remove('open'); }
       $('waTabBtn').hidden = !admin;
@@ -1474,7 +1474,8 @@
           '<div class="muted" style="font-size:12px">' + (Math.max(u.seen || 0, u.last || 0) ? 'פעיל לאחרונה: ' + when(Math.max(u.seen || 0, u.last || 0)) +
             (u.last ? ' · התחבר: ' + when(u.last) : '') : 'עוד לא נכנס') + '</div>' +
           (u.tempUntil ? '<div style="font-size:13px;color:#d97706;font-weight:700">⏱️ גישה מלאה עד ' + new Date(u.tempUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
-          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button><button type="button" class="tg">⏱️ גישה זמנית</button>' +
+          (u.webUntil ? '<div style="font-size:13px;color:#2563eb;font-weight:700">🌐 דפדפן עד ' + new Date(u.webUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
+          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button><button type="button" class="tg">⏱️ גישה זמנית</button><button type="button" class="wb">🌐 גישה לדפדפן</button>' +
           '<button type="button" class="tg">' + (u.on ? '⛔ חסום' : '✅ הפעל') + '</button>' +
           '<button type="button" class="del">🗑️ מחק</button></div>';
         d.querySelector('.ed').onclick = () => fillUser(u);
@@ -1484,6 +1485,13 @@
           if (a === null) return;
           const h = parseFloat(a); if (isNaN(h) || h < 0) return alert('מספר שעות לא תקין');
           try { await api({ action: 'tempGrant', email: u.email, hours: h }); toast(h ? '⏱️ ניתנה גישה מלאה ל-' + h + ' שעות' : '⏱️ הגישה הזמנית בוטלה'); loadUsers(); }
+          catch (e) { alert(e.message); }
+        };
+        d.querySelector('.wb').onclick = async () => {
+          const a = prompt('🌐 גישה זמנית לדפדפן (בלי סינון) – לכמה שעות?\nהמשתמש יתבקש לאשר בעצמו שהוא מעל 18 לפני השימוש. לכל משתמש דפדפן נפרד משלו.\n(0 = ביטול)', u.webUntil ? '0' : '1');
+          if (a === null) return;
+          const h = parseFloat(a); if (isNaN(h) || h < 0) return alert('מספר שעות לא תקין');
+          try { await api({ action: 'tempGrant', email: u.email, hours: h, web: true }); toast(h ? '🌐 ניתנה גישה לדפדפן ל-' + h + ' שעות' : '🌐 הגישה לדפדפן בוטלה'); loadUsers(); }
           catch (e) { alert(e.message); }
         };
         d.querySelector('.va').onclick = async () => {
@@ -3407,7 +3415,14 @@
       await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
       webStat('');
     }
-    $('openWeb').onclick = () => { $('webBox').hidden = false; if (!WEB.cur) $('webUrl').focus(); };
+    $('openWeb').onclick = async () => {
+      // משתמש (לא מנהל) – אישור חד-פעמי לפני שימוש בדפדפן בלי סינון
+      if (ME && ME.role !== 'admin' && !ME.webConsent) {
+        if (!confirm('🌐 דפדפן ללא סינון\n\nהדפדפן הזה פותח אתרים בלי שום סינון (גם לא של נטפרי), כולל תמונות.\nהגישה ניתנה לך על ידי המנהל לזמן מוגבל.\n\nאני מעל גיל 18, ואני מאשר/ת שזו בחירה שלי.')) return;
+        try { await api({ action: 'webConsent' }); ME.webConsent = true; } catch (e) { return alert(e.message); }
+      }
+      $('webBox').hidden = false; if (!WEB.cur) $('webUrl').focus();
+    };
     $('webClose').onclick = () => { $('webBox').hidden = true; if (RBX.on) { clearTimeout(RBX.t); api({ action: 'rbStop' }).catch(() => {}); rbOn(false); } };
     $('webBack').onclick = () => { if (RBX.on) return rbCmd({ t: 'back' }); const u = WEB.hist.pop(); if (u) webOpen(u, null, true); };
     $('webGo').onclick = () => RBX.on ? rbCmd({ t: 'goto', url: $('webUrl').value }) : webOpen($('webUrl').value);
