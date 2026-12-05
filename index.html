@@ -532,6 +532,8 @@
     .wasend{display:flex;gap:6px;margin-top:6px;align-items:stretch}.wasend textarea{flex:1;min-width:0;margin:0}.wasend .pbtn,.wahead .pbtn{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}
     #waMsgs .wm .pbtn{width:auto;margin:4px 0 0;padding:4px 10px;color:#111;background:#fff;border:1px solid #ccc}
     #relayBox{z-index:980 !important}
+    #whBox{position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}
+    #whBox[hidden]{display:none}
     #webBox{position:fixed;inset:0;z-index:950;background:var(--bg,#fff);display:flex;flex-direction:column}
     #webBox[hidden]{display:none}
     .webbar{display:flex;gap:6px;padding:8px;align-items:center;border-bottom:1px solid #ccc}
@@ -799,6 +801,12 @@
     </div>
   </aside>
 
+  <div id="whBox" hidden>
+    <div style="background:var(--bg,#fff);color:inherit;border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b id="whTitle">🕘 היסטוריית גלישה</b><button type="button" class="pbtn" id="whClose" style="width:auto">✕</button></div>
+      <div id="whList"></div>
+    </div>
+  </div>
   <div id="webBox" hidden>
     <div class="webbar">
       <button type="button" id="webClose" title="סגור">✕</button>
@@ -910,6 +918,9 @@
     <div class="help" id="waInfo"></div>
     <button class="pbtn primary" id="waOn" type="button">🔗 חבר / הפעל</button>
     <button class="pbtn" id="waOff" type="button">⏹️ כבה</button>
+
+    <h3>🕘 גלישה של משתמשים</h3>
+    <button class="pbtn" id="whAll" type="button">🕘 הצג מה המשתמשים גלשו</button>
 
     <h3>🔄 עדכון השרת</h3>
     <div class="help" id="suInfo">מעדכן את קוד השרת (גוגל סקריפט) לגרסה האחרונה – בלי לפתוח את העורך.</div>
@@ -1475,7 +1486,7 @@
             (u.last ? ' · התחבר: ' + when(u.last) : '') : 'עוד לא נכנס') + '</div>' +
           (u.tempUntil ? '<div style="font-size:13px;color:#d97706;font-weight:700">⏱️ גישה מלאה עד ' + new Date(u.tempUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
           (u.webUntil ? '<div style="font-size:13px;color:#2563eb;font-weight:700">🌐 דפדפן עד ' + new Date(u.webUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
-          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button><button type="button" class="tg">⏱️ גישה זמנית</button><button type="button" class="wb">🌐 גישה לדפדפן</button>' +
+          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button><button type="button" class="tg">⏱️ גישה זמנית</button><button type="button" class="wb">🌐 גישה לדפדפן</button><button type="button" class="wh">🕘 גלישה</button>' +
           '<button type="button" class="tg">' + (u.on ? '⛔ חסום' : '✅ הפעל') + '</button>' +
           '<button type="button" class="del">🗑️ מחק</button></div>';
         d.querySelector('.ed').onclick = () => fillUser(u);
@@ -1487,6 +1498,7 @@
           try { await api({ action: 'tempGrant', email: u.email, hours: h }); toast(h ? '⏱️ ניתנה גישה מלאה ל-' + h + ' שעות' : '⏱️ הגישה הזמנית בוטלה'); loadUsers(); }
           catch (e) { alert(e.message); }
         };
+        d.querySelector('.wh').onclick = () => webHistShow(u.email, u.name || u.email);
         d.querySelector('.wb').onclick = async () => {
           const a = prompt('🌐 גישה זמנית לדפדפן (בלי סינון) – לכמה שעות?\nהמשתמש יתבקש לאשר בעצמו שהוא מעל 18 לפני השימוש. לכל משתמש דפדפן נפרד משלו.\n(0 = ביטול)', u.webUntil ? '0' : '1');
           if (a === null) return;
@@ -3270,6 +3282,24 @@
     $('waGo').onclick = waSendNow;
     $('waText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); waSendNow(); } };
 
+    // 🕘 היסטוריית גלישה של המשתמשים (מנהל)
+    async function webHistShow(email, name) {
+      $('whBox').hidden = false; $('whTitle').textContent = '🕘 גלישה' + (name ? ' – ' + name : ' – כל המשתמשים'); $('whList').innerHTML = '⏳';
+      try {
+        const r = await api({ action: 'webHist', email: email || undefined });
+        const tm = t => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+        if (!email) {
+          $('whList').innerHTML = r.users.length ? r.users.map(x => '<div class="lrow" data-e="' + esc(x.email) + '" style="cursor:pointer;padding:8px 0;border-bottom:1px solid #ddd"><b>' + esc(x.email) + '</b> · ' + x.n + ' דפים · אחרון: ' + tm(x.last) + '</div>').join('') : '<div class="muted">עוד אין גלישה של משתמשים</div>';
+          $('whList').querySelectorAll('[data-e]').forEach(d => d.onclick = () => webHistShow(d.dataset.e, d.dataset.e));
+        } else {
+          $('whList').innerHTML = r.list.length ? r.list.map(x => '<div style="padding:6px 0;border-bottom:1px solid #ddd;font-size:14px"><small class="muted">' + tm(x.t) + '</small> ' +
+            (x.title ? '<b>' + esc(x.title) + '</b><br>' : '') + '<span dir="ltr" style="word-break:break-all;font-size:12px">' + esc(x.url) + '</span></div>').join('') : '<div class="muted">אין גלישה</div>';
+        }
+      } catch (e) { $('whList').textContent = '❌ ' + e.message; }
+    }
+    $('whClose').onclick = () => { $('whBox').hidden = true; };
+    $('whAll').onclick = () => webHistShow('', '');
+
     // ===== 🖥️ דפדפן מלא – כרום אמיתי בשרת (גיטהאב), כאן רואים צילום מסך ושולחים לחיצות
     const RBX = { on: false, seq: 0, t: null, kb: '', kt: null, url: '' };
     function rbSize() { const r = $('webBox').getBoundingClientRect(); return { w: Math.round(Math.min(1400, Math.max(360, r.width))), h: Math.round(Math.min(1000, Math.max(500, r.height - 150))) }; }
@@ -3343,7 +3373,7 @@
       WEB.urls.forEach(u => URL.revokeObjectURL(u)); WEB.urls = [];
       $('webUrl').value = url; webStat('⏳ טוען...');
       let r;
-      try { r = await api({ action: 'web', url, post }); } catch (e) { webStat('❌ ' + e.message); return; }
+      try { r = await api({ action: 'web', url, post, page: true }); } catch (e) { webStat('❌ ' + e.message); return; }
       WEB.cur = r.url; $('webUrl').value = r.url;
       const bytes = webBytes(r), type = r.type || '';
       const fr = $('webFrame');
@@ -3418,7 +3448,7 @@
     $('openWeb').onclick = async () => {
       // משתמש (לא מנהל) – אישור חד-פעמי לפני שימוש בדפדפן בלי סינון
       if (ME && ME.role !== 'admin' && !ME.webConsent) {
-        if (!confirm('🌐 דפדפן ללא סינון\n\nהדפדפן הזה פותח אתרים בלי שום סינון (גם לא של נטפרי), כולל תמונות.\nהגישה ניתנה לך על ידי המנהל לזמן מוגבל.\n\nאני מעל גיל 18, ואני מאשר/ת שזו בחירה שלי.')) return;
+        if (!confirm('🌐 דפדפן ללא סינון\n\nהדפדפן הזה פותח אתרים בלי שום סינון (גם לא של נטפרי), כולל תמונות.\nהגישה ניתנה לך על ידי המנהל לזמן מוגבל.\n👁️ שים לב: המנהל יכול לראות את היסטוריית הגלישה שלך (כתובות האתרים).\n\nאני מעל גיל 18, ואני מאשר/ת את כל זה.')) return;
         try { await api({ action: 'webConsent' }); ME.webConsent = true; } catch (e) { return alert(e.message); }
       }
       $('webBox').hidden = false; if (!WEB.cur) $('webUrl').focus();
