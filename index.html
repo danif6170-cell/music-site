@@ -3235,6 +3235,13 @@
     const webAbs = (u, base) => { try { return new URL(u, base).href; } catch (e) { return ''; } };
     async function webOpen(url, post, noHist) {
       url = String(url || '').trim(); if (!url) return;
+      // קישורי מעבר של מנועי חיפוש (דורשים JavaScript) – הולכים ישר ליעד
+      try {
+        const u = new URL(/^https?:/i.test(url) ? url : 'https://' + url);
+        const t = (/duckduckgo\.com$/.test(u.hostname) && u.pathname === '/l/' && u.searchParams.get('uddg')) ||
+                  (/google\./.test(u.hostname) && u.pathname === '/url' && (u.searchParams.get('q') || u.searchParams.get('url')));
+        if (t) url = t;
+      } catch (e) {}
       if (WEB.cur && !noHist) WEB.hist.push(WEB.cur);
       WEB.urls.forEach(u => URL.revokeObjectURL(u)); WEB.urls = [];
       $('webUrl').value = url; webStat('⏳ טוען...');
@@ -3249,7 +3256,12 @@
         else { const a = document.createElement('a'); a.href = u; a.download = decodeURIComponent(r.url.split('/').pop().split('?')[0] || 'file'); a.click(); webStat('⬇️ הקובץ ירד'); }
         return;
       }
-      const doc = new DOMParser().parseFromString(webCharset(type, bytes).decode(bytes), 'text/html');
+      const html = webCharset(type, bytes).decode(bytes);
+      if (/Enable JavaScript and cookies to continue|cf-browser-verification|challenge-platform|Just a moment\.\.\./i.test(html) && html.length < 60000) {
+        fr.removeAttribute('src'); fr.srcdoc = '<p dir="rtl" style="font:16px sans-serif;padding:20px">🛡️ האתר הזה מוגן (Cloudflare) ודורש דפדפן אמיתי עם JavaScript – הדפדפן הפרטי לא יכול לפתוח אותו.</p>';
+        webStat(''); return;
+      }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
       const base = webAbs((doc.querySelector('base[href]') || {}).getAttribute ? doc.querySelector('base[href]').getAttribute('href') : '', r.url) || r.url;
       doc.querySelectorAll('script,iframe,object,embed,meta[http-equiv],base,link[rel=preload],link[rel=modulepreload]').forEach(e => e.remove());
       doc.querySelectorAll('noscript').forEach(n => { const d = doc.createElement('div'); d.innerHTML = n.innerHTML; n.replaceWith(d); });
