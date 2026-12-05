@@ -538,6 +538,14 @@
     .webbar input{flex:1;min-width:0;padding:9px 10px;border:1px solid #bbb;border-radius:8px;font-size:15px}
     #webStat{font-size:13px;padding:2px 10px;color:#888;min-height:18px}
     #webFrame{flex:1;border:0;width:100%;background:#fff}
+    #rbWrap{flex:1;overflow:auto;background:#222;display:flex;justify-content:center;align-items:flex-start;outline:none}
+    #rbWrap[hidden]{display:none}
+    #rbImg{max-width:100%;cursor:pointer;user-select:none;display:block}
+    #rbKeys{display:flex;gap:4px;padding:6px;border-top:1px solid #ccc;flex-wrap:wrap}
+    #rbKeys[hidden]{display:none}
+    #rbKeys input{flex:1;min-width:120px;padding:8px;border:1px solid #bbb;border-radius:8px}
+    #rbKeys button{border:0;background:#eee;border-radius:8px;padding:8px 10px;color:#111}
+    #webFull.on{background:#0a84ff;color:#fff}
   </style>
 </head>
 <body>
@@ -795,9 +803,12 @@
       <button type="button" id="webBack" title="אחורה">→</button>
       <input id="webUrl" dir="ltr" placeholder="כתובת או חיפוש..." autocomplete="off">
       <button type="button" id="webGo">↵</button>
+      <button type="button" id="webFull" title="דפדפן מלא – כרום אמיתי (JavaScript, התחברויות)">🖥️</button>
     </div>
     <div id="webStat"></div>
     <iframe id="webFrame" sandbox="allow-same-origin allow-popups allow-forms" referrerpolicy="no-referrer"></iframe>
+    <div id="rbWrap" hidden tabindex="0"><img id="rbImg" alt="" draggable="false"></div>
+    <div id="rbKeys" hidden><input id="rbType" placeholder="⌨️ הקלד כאן ושלח לאתר..." autocomplete="off"><button type="button" id="rbSend">שלח</button><button type="button" data-k="Enter">↵</button><button type="button" data-k="Backspace">⌫</button><button type="button" data-k="Tab">⇥</button><button type="button" id="rbUp">▲</button><button type="button" id="rbDown">▼</button></div>
   </div>
   <div id="relayBox" hidden><div class="rlbox">
     <div class="rlhead"><b id="rlTitle">📡</b><button type="button" class="icon-btn" id="rlClose">✕</button></div>
@@ -3223,6 +3234,55 @@
     $('waGo').onclick = waSendNow;
     $('waText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); waSendNow(); } };
 
+    // ===== 🖥️ דפדפן מלא – כרום אמיתי בשרת (גיטהאב), כאן רואים צילום מסך ושולחים לחיצות
+    const RBX = { on: false, seq: 0, t: null, kb: '', kt: null, url: '' };
+    function rbSize() { const r = $('webBox').getBoundingClientRect(); return { w: Math.round(Math.min(1400, Math.max(360, r.width))), h: Math.round(Math.min(1000, Math.max(500, r.height - 150))) }; }
+    async function rbCmd(cmd) {
+      try { const r = await api({ action: 'rbCmd', cmd, seq: RBX.seq }); rbShow(r); } catch (e) { webStat('❌ ' + e.message); }
+    }
+    function rbShow(r) {
+      if (!r) return;
+      if (r.x) {
+        RBX.seq = r.seq;
+        const old = $('rbImg').src; $('rbImg').src = URL.createObjectURL(new Blob([unX(r.x)], { type: 'image/jpeg' }));
+        if (old && old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 2000);
+        if (r.url && document.activeElement !== $('webUrl')) $('webUrl').value = r.url;
+        webStat(r.title || '');
+      } else if (!r.alive) webStat(r.starting ? '⏳ מפעיל כרום בשרת... (עד דקה וחצי)' : '⚪ הדפדפן כבוי – לוחצים 🖥️ להפעלה');
+    }
+    async function rbLoop() {
+      clearTimeout(RBX.t); if (!RBX.on || $('webBox').hidden) return;
+      try { const r = await api({ action: 'rbView', seq: RBX.seq }); rbShow(r); if (!r.alive && !r.starting) await api(Object.assign({ action: 'rbStart' }, rbSize())); } catch (e) {}
+      RBX.t = setTimeout(rbLoop, 900);
+    }
+    async function rbOn(on) {
+      RBX.on = on; $('webFull').classList.toggle('on', on);
+      $('webFrame').hidden = on; $('rbWrap').hidden = !on; $('rbKeys').hidden = !on;
+      if (on) { webStat('⏳ מפעיל...'); try { await api(Object.assign({ action: 'rbStart' }, rbSize())); } catch (e) { webStat('❌ ' + e.message); } rbLoop(); $('rbWrap').focus(); }
+      else clearTimeout(RBX.t);
+    }
+    $('webFull').onclick = () => rbOn(!RBX.on);
+    const rbPos = e => { const r = $('rbImg').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+    $('rbImg').onclick = e => { $('rbWrap').focus(); rbCmd(Object.assign({ t: 'click' }, rbPos(e))); };
+    $('rbImg').ondblclick = e => rbCmd(Object.assign({ t: 'dbl' }, rbPos(e)));
+    let rbWheel = 0, rbWT = null;
+    $('rbWrap').addEventListener('wheel', e => { if (!RBX.on) return; e.preventDefault(); rbWheel += e.deltaY; clearTimeout(rbWT);
+      rbWT = setTimeout(() => { const d = rbWheel; rbWheel = 0; rbCmd({ t: 'scroll', dy: Math.max(-2000, Math.min(2000, d)) }); }, 150); }, { passive: false });
+    $('rbWrap').addEventListener('keydown', e => {
+      if (!RBX.on || e.ctrlKey || e.metaKey) return;
+      if (e.key.length === 1) { e.preventDefault(); RBX.kb += e.key; clearTimeout(RBX.kt); RBX.kt = setTimeout(() => { const t = RBX.kb; RBX.kb = ''; rbCmd({ t: 'type', text: t }); }, 250); return; }
+      if (['Enter', 'Backspace', 'Tab', 'Escape', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {
+        e.preventDefault(); const flush = RBX.kb; RBX.kb = ''; clearTimeout(RBX.kt);
+        api({ action: 'rbCmd', cmds: (flush ? [{ t: 'type', text: flush }] : []).concat([{ t: 'key', key: e.key }]), seq: RBX.seq }).then(rbShow).catch(() => {});
+      }
+    });
+    $('rbSend').onclick = () => { const t = $('rbType').value; if (!t) return; $('rbType').value = ''; rbCmd({ t: 'type', text: t }); };
+    $('rbType').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const t = $('rbType').value; $('rbType').value = '';
+      api({ action: 'rbCmd', cmds: (t ? [{ t: 'type', text: t }] : []).concat([{ t: 'key', key: 'Enter' }]), seq: RBX.seq }).then(rbShow).catch(() => {}); } };
+    $('rbKeys').querySelectorAll('[data-k]').forEach(b => b.onclick = () => rbCmd({ t: 'key', key: b.dataset.k }));
+    $('rbUp').onclick = () => rbCmd({ t: 'scroll', dy: -500 });
+    $('rbDown').onclick = () => rbCmd({ t: 'scroll', dy: 500 });
+
     // ===== 🌐 דפדפן פרטי – מנהל בלבד. השרת מביא את הדף, וכאן מציגים אותו בלי סקריפטים
     const WEB = { hist: [], cur: '', urls: [] };
     const webStat = t => $('webStat').textContent = t;
@@ -3258,7 +3318,7 @@
       }
       const html = webCharset(type, bytes).decode(bytes);
       if (/Enable JavaScript and cookies to continue|cf-browser-verification|challenge-platform|Just a moment\.\.\./i.test(html) && html.length < 60000) {
-        fr.removeAttribute('src'); fr.srcdoc = '<p dir="rtl" style="font:16px sans-serif;padding:20px">🛡️ האתר הזה מוגן (Cloudflare) ודורש דפדפן אמיתי עם JavaScript – הדפדפן הפרטי לא יכול לפתוח אותו.</p>';
+        fr.removeAttribute('src'); fr.srcdoc = '<p dir="rtl" style="font:16px sans-serif;padding:20px">🛡️ האתר הזה מוגן (Cloudflare) ודורש דפדפן אמיתי – לחץ 🖥️ למעלה (דפדפן מלא) ונסה שם.</p>';
         webStat(''); return;
       }
       const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -3319,10 +3379,10 @@
       webStat('');
     }
     $('openWeb').onclick = () => { $('webBox').hidden = false; if (!WEB.cur) $('webUrl').focus(); };
-    $('webClose').onclick = () => { $('webBox').hidden = true; };
-    $('webBack').onclick = () => { const u = WEB.hist.pop(); if (u) webOpen(u, null, true); };
-    $('webGo').onclick = () => webOpen($('webUrl').value);
-    $('webUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); webOpen($('webUrl').value); } };
+    $('webClose').onclick = () => { $('webBox').hidden = true; if (RBX.on) { clearTimeout(RBX.t); api({ action: 'rbStop' }).catch(() => {}); rbOn(false); } };
+    $('webBack').onclick = () => { if (RBX.on) return rbCmd({ t: 'back' }); const u = WEB.hist.pop(); if (u) webOpen(u, null, true); };
+    $('webGo').onclick = () => RBX.on ? rbCmd({ t: 'goto', url: $('webUrl').value }) : webOpen($('webUrl').value);
+    $('webUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); RBX.on ? rbCmd({ t: 'goto', url: $('webUrl').value }) : webOpen($('webUrl').value); } };
 
     // ===== 📅 היום
     let TODAY = null;
