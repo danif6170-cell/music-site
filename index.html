@@ -531,6 +531,13 @@
     #waMsgs img{max-width:100%;border-radius:8px;display:block;margin-top:4px}
     .wasend{display:flex;gap:6px;margin-top:6px;align-items:stretch}.wasend textarea{flex:1;min-width:0;margin:0}.wasend .pbtn,.wahead .pbtn{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}
     #waMsgs .wm .pbtn{width:auto;margin:4px 0 0;padding:4px 10px;color:#111;background:#fff;border:1px solid #ccc}
+    #webBox{position:fixed;inset:0;z-index:950;background:var(--bg,#fff);display:flex;flex-direction:column}
+    #webBox[hidden]{display:none}
+    .webbar{display:flex;gap:6px;padding:8px;align-items:center;border-bottom:1px solid #ccc}
+    .webbar button{border:0;background:#eee;border-radius:8px;padding:8px 12px;font-size:16px;cursor:pointer;color:#111}
+    .webbar input{flex:1;min-width:0;padding:9px 10px;border:1px solid #bbb;border-radius:8px;font-size:15px}
+    #webStat{font-size:13px;padding:2px 10px;color:#888;min-height:18px}
+    #webFrame{flex:1;border:0;width:100%;background:#fff}
   </style>
 </head>
 <body>
@@ -546,6 +553,7 @@
       </div>
       <div class="hbtns">
         <button class="icon-btn" id="openTools" type="button" title="היום, לימוד, רדיו, ויקיפדיה ופתקים">🧰</button>
+        <button class="icon-btn" id="openWeb" type="button" title="דפדפן פרטי (מנהל)" style="display:none">🌐</button>
         <button class="icon-btn" id="openTg" type="button" title="ערוצי טלגרם" style="display:none">✈️</button>
         <button class="icon-btn" id="openLib" type="button" title="הספרייה שלי">📚</button>
         <button class="icon-btn" id="openPanel" type="button" title="פאנל ניהול" style="display:none">⚙️</button>
@@ -781,6 +789,16 @@
     </div>
   </aside>
 
+  <div id="webBox" hidden>
+    <div class="webbar">
+      <button type="button" id="webClose" title="סגור">✕</button>
+      <button type="button" id="webBack" title="אחורה">→</button>
+      <input id="webUrl" dir="ltr" placeholder="כתובת או חיפוש..." autocomplete="off">
+      <button type="button" id="webGo">↵</button>
+    </div>
+    <div id="webStat"></div>
+    <iframe id="webFrame" sandbox="allow-same-origin allow-popups allow-forms" referrerpolicy="no-referrer"></iframe>
+  </div>
   <div id="relayBox" hidden><div class="rlbox">
     <div class="rlhead"><b id="rlTitle">📡</b><button type="button" class="icon-btn" id="rlClose">✕</button></div>
     <video id="rlVideo" controls playsinline></video>
@@ -1231,6 +1249,7 @@
       // 🧰 כלים – רק למנהל או למי שהמנהל אישר לו
       const tools = admin || f.includes('tools');
       $('openTools').style.display = tools ? '' : 'none';
+      $('openWeb').style.display = admin && !IMP ? '' : 'none';
       $('todayBar').style.display = tools ? '' : 'none';
       if (!tools) { $('tools').classList.remove('open'); $('toolsBg').classList.remove('open'); }
       $('waTabBtn').hidden = !admin;
@@ -3203,6 +3222,95 @@
     }
     $('waGo').onclick = waSendNow;
     $('waText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); waSendNow(); } };
+
+    // ===== 🌐 דפדפן פרטי – מנהל בלבד. השרת מביא את הדף, וכאן מציגים אותו בלי סקריפטים
+    const WEB = { hist: [], cur: '', urls: [] };
+    const webStat = t => $('webStat').textContent = t;
+    function webBytes(r) { return unX(r.x); }
+    function webCharset(type, bytes) {
+      let cs = (/charset=([\w-]+)/i.exec(type) || [])[1];
+      if (!cs) { const head = new TextDecoder('latin1').decode(bytes.slice(0, 3000)); cs = (/<meta[^>]+charset=["']?([\w-]+)/i.exec(head) || [])[1]; }
+      try { return new TextDecoder(cs || 'utf-8'); } catch (e) { return new TextDecoder('utf-8'); }
+    }
+    const webAbs = (u, base) => { try { return new URL(u, base).href; } catch (e) { return ''; } };
+    async function webOpen(url, post, noHist) {
+      url = String(url || '').trim(); if (!url) return;
+      if (WEB.cur && !noHist) WEB.hist.push(WEB.cur);
+      WEB.urls.forEach(u => URL.revokeObjectURL(u)); WEB.urls = [];
+      $('webUrl').value = url; webStat('⏳ טוען...');
+      let r;
+      try { r = await api({ action: 'web', url, post }); } catch (e) { webStat('❌ ' + e.message); return; }
+      WEB.cur = r.url; $('webUrl').value = r.url;
+      const bytes = webBytes(r), type = r.type || '';
+      const fr = $('webFrame');
+      if (!/html|xml\+xhtml/i.test(type) && !/^\s*</.test(new TextDecoder().decode(bytes.slice(0, 200)))) {
+        const u = URL.createObjectURL(new Blob([bytes], { type: type.split(';')[0] || 'application/octet-stream' })); WEB.urls.push(u);
+        if (/^(image|video|audio)\/|pdf|text\/plain/i.test(type)) { fr.removeAttribute('srcdoc'); fr.src = u; webStat(''); }
+        else { const a = document.createElement('a'); a.href = u; a.download = decodeURIComponent(r.url.split('/').pop().split('?')[0] || 'file'); a.click(); webStat('⬇️ הקובץ ירד'); }
+        return;
+      }
+      const doc = new DOMParser().parseFromString(webCharset(type, bytes).decode(bytes), 'text/html');
+      const base = webAbs((doc.querySelector('base[href]') || {}).getAttribute ? doc.querySelector('base[href]').getAttribute('href') : '', r.url) || r.url;
+      doc.querySelectorAll('script,iframe,object,embed,meta[http-equiv],base,link[rel=preload],link[rel=modulepreload]').forEach(e => e.remove());
+      doc.querySelectorAll('noscript').forEach(n => { const d = doc.createElement('div'); d.innerHTML = n.innerHTML; n.replaceWith(d); });
+      doc.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => { if (/^on/i.test(a.name)) e.removeAttribute(a.name); }));
+      const imgs = [];
+      doc.querySelectorAll('img').forEach(im => {
+        const src = im.getAttribute('data-src') || im.getAttribute('data-lazy-src') || im.getAttribute('src') || ((im.getAttribute('srcset') || '').split(',')[0] || '').trim().split(' ')[0];
+        im.removeAttribute('srcset'); im.removeAttribute('loading');
+        const abs = src && !/^data:/.test(src) ? webAbs(src, base) : '';
+        if (abs) { im.setAttribute('data-wsrc', abs); im.removeAttribute('src'); imgs.push(abs); }
+      });
+      const css = [...doc.querySelectorAll('link[rel~=stylesheet][href]')].map(l => { const u = webAbs(l.getAttribute('href'), base); l.setAttribute('data-wcss', u); return u; });
+      doc.querySelectorAll('a[href]').forEach(a => { a.setAttribute('data-whref', webAbs(a.getAttribute('href'), base)); a.setAttribute('href', '#'); a.removeAttribute('target'); });
+      doc.querySelectorAll('form').forEach(f => f.setAttribute('data-waction', webAbs(f.getAttribute('action') || r.url, base)));
+      const meta = doc.createElement('meta'); meta.setAttribute('name', 'referrer'); meta.setAttribute('content', 'no-referrer'); doc.head.prepend(meta);
+      fr.removeAttribute('src');
+      fr.srcdoc = '<!doctype html>' + doc.documentElement.outerHTML;
+      await new Promise(ok => { fr.onload = ok; setTimeout(ok, 3000); });
+      const d = fr.contentDocument; if (!d) return;
+      d.addEventListener('click', e => {
+        const a = e.target.closest && e.target.closest('a[data-whref]'); if (!a) return;
+        e.preventDefault(); const h = a.getAttribute('data-whref');
+        if (/^https?:/i.test(h)) webOpen(h); else if (h.startsWith('#') || h.includes(WEB.cur + '#')) {}
+      }, true);
+      d.addEventListener('submit', e => {
+        e.preventDefault(); const f = e.target, fd = new URLSearchParams(new FormData(f));
+        if (e.submitter && e.submitter.name) fd.append(e.submitter.name, e.submitter.value || '');
+        const act = f.getAttribute('data-waction');
+        if ((f.method || 'get').toLowerCase() === 'post') webOpen(act, fd.toString());
+        else { const u = new URL(act); u.search = fd.toString(); webOpen(u.href); }
+      }, true);
+      webStat(imgs.length || css.length ? '⏳ טוען תמונות ועיצוב...' : '');
+      // עיצוב (CSS) – נטען דרך השרת ונכנס לדף
+      await Promise.all(css.slice(0, 8).map(async u => {
+        try {
+          const c = await api({ action: 'web', url: u });
+          const text = new TextDecoder().decode(webBytes(c)).replace(/url\((['"]?)(?!data:)([^'")]+)\1\)/g, (m, q, x) => 'url("' + webAbs(x, u) + '")');
+          const st = d.createElement('style'); st.textContent = text;
+          const l = d.querySelector('link[data-wcss="' + CSS.escape(u) + '"]'); if (l) l.after(st); else d.head.appendChild(st);
+        } catch (e) {}
+      }));
+      // תמונות – עד 60, שש במקביל
+      const list = [...new Set(imgs)].slice(0, 60); let k = 0;
+      const worker = async () => {
+        while (k < list.length) {
+          const u = list[k++];
+          try {
+            const c = await api({ action: 'web', url: u });
+            const bl = URL.createObjectURL(new Blob([webBytes(c)], { type: (c.type || 'image/jpeg').split(';')[0] })); WEB.urls.push(bl);
+            d.querySelectorAll('img[data-wsrc="' + CSS.escape(u) + '"]').forEach(im => im.src = bl);
+          } catch (e) {}
+        }
+      };
+      await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+      webStat('');
+    }
+    $('openWeb').onclick = () => { $('webBox').hidden = false; if (!WEB.cur) $('webUrl').focus(); };
+    $('webClose').onclick = () => { $('webBox').hidden = true; };
+    $('webBack').onclick = () => { const u = WEB.hist.pop(); if (u) webOpen(u, null, true); };
+    $('webGo').onclick = () => webOpen($('webUrl').value);
+    $('webUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); webOpen($('webUrl').value); } };
 
     // ===== 📅 היום
     let TODAY = null;
