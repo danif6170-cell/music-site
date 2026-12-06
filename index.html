@@ -1506,8 +1506,9 @@
           '<div class="muted" style="font-size:12px">' + (Math.max(u.seen || 0, u.last || 0) ? 'פעיל לאחרונה: ' + when(Math.max(u.seen || 0, u.last || 0)) +
             (u.last ? ' · התחבר: ' + when(u.last) : '') : 'עוד לא נכנס') + '</div>' +
           (u.tempUntil ? '<div style="font-size:13px;color:#d97706;font-weight:700">⏱️ גישה מלאה עד ' + new Date(u.tempUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
-          (u.webUntil ? '<div style="font-size:13px;color:#2563eb;font-weight:700">🌐 דפדפן עד ' + new Date(u.webUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
-          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button><button type="button" class="tg">⏱️ גישה זמנית</button><button type="button" class="wb">🌐 גישה לדפדפן</button><button type="button" class="wh">🕘 גלישה</button>' +
+          '<div style="font-size:13px;font-weight:700;color:' + (u.webUntil ? '#2563eb' : '#888') + '">🌐 אינטרנט: ' + (!u.webUntil ? 'אין גישה' : u.webUntil > 4e12 ? 'מאושר קבוע' : 'מאושר עד ' + new Date(u.webUntil).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</div>' +
+          '<div class="actions"><button type="button" class="ed">✏️ עריכה</button><button type="button" class="ac">👀 פעילות</button><button type="button" class="va">👁️ צפה כמוהו</button><button type="button" class="tg">⏱️ גישה זמנית</button><label style="font-size:13px">🌐 אינטרנט: <select class="wbs"><option value="">' + (!u.webUntil ? '🚫 אין גישה' : u.webUntil > 4e12 ? '✅ קבוע' : '✅ עד ' + new Date(u.webUntil).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</option>' +
+            (u.webUntil ? '<option value="0">🚫 לבטל גישה</option>' : '') + '<option value="1">לשעה</option><option value="3">ל-3 שעות</option><option value="24">ליום</option><option value="168">לשבוע</option><option value="720">לחודש</option><option value="-1">קבוע</option></select></label><button type="button" class="wh">🕘 גלישה</button>' +
           '<label style="font-size:13px">🛡️ סינון: <select class="fl"><option value="">רגיל (' + esc((UD.flt || {}).names ? UD.flt.names[UD.flt.def] : 'בסיסי') + ')</option>' + ((UD.flt || {}).names || ['פתוח', 'בסיסי', 'מחמיר', 'רק אתרים מאושרים']).map((n, i) => '<option value="' + i + '"' + (u.flt === i ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
           '<button type="button" class="tg">' + (u.on ? '⛔ חסום' : '✅ הפעל') + '</button>' +
           '<button type="button" class="del">🗑️ מחק</button></div>';
@@ -1522,12 +1523,12 @@
         };
         d.querySelector('.wh').onclick = () => webHistShow(u.email, u.name || u.email);
         d.querySelector('.fl').onchange = async e => { const sel = e.target; if (!(await fltUserSet(u, sel.value))) sel.value = u.flt == null ? '' : String(u.flt); };
-        d.querySelector('.wb').onclick = async () => {
-          const a = prompt('🌐 גישה זמנית לדפדפן (בלי סינון) – לכמה שעות?\nהמשתמש יתבקש לאשר בעצמו שהוא מעל 18 לפני השימוש. לכל משתמש דפדפן נפרד משלו.\n(0 = ביטול)', u.webUntil ? '0' : '1');
-          if (a === null) return;
-          const h = parseFloat(a); if (isNaN(h) || h < 0) return alert('מספר שעות לא תקין');
-          try { await api({ action: 'tempGrant', email: u.email, hours: h, web: true }); toast(h ? '🌐 ניתנה גישה לדפדפן ל-' + h + ' שעות' : '🌐 הגישה לדפדפן בוטלה'); loadUsers(); }
-          catch (e) { alert(e.message); }
+        d.querySelector('.wbs').onchange = async e => {
+          const v = e.target.value; if (v === '') return;
+          const h = Number(v), lbl = e.target.selectedOptions[0].textContent;
+          if (h && !confirm('🌐 לאשר ל' + (u.name || u.email) + ' גישה לאינטרנט ' + lbl + '?\n(לפני השימוש הוא יתבקש לאשר בעצמו, ויראה שאתה רואה את היסטוריית הגלישה)')) { e.target.value = ''; return; }
+          try { await api({ action: 'tempGrant', email: u.email, hours: h, web: true }); toast(h ? '🌐 אושר ' + lbl : '🚫 הגישה לאינטרנט בוטלה'); loadUsers(); }
+          catch (er) { alert(er.message); e.target.value = ''; }
         };
         d.querySelector('.va').onclick = async () => {
           const w = window.open('', '_blank');           // נפתח מיד (אחרת הדפדפן חוסם חלון קופץ)
