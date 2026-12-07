@@ -9,7 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -H "Accept-Language: he,en;q=0.8" "https://www.bing.com/videos/search?adlt=strict&q=${{ inputs.url }}" -o b.html
+          for U in "https://www.bing.com/videos/search?adlt=strict&q=${{ inputs.url }}" "https://www.bing.com/videos/search?adlt=strict&setlang=he&cc=IL&q=${{ inputs.url }}" "https://www.bing.com/videos/search?adlt=strict&q=funny+cats" "https://www.bing.com/videos/asyncv2?adlt=strict&q=${{ inputs.url }}&async=content&first=1&count=20"; do echo "#### $U"
+          curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -H "Accept-Language: he,en;q=0.8" "$U" -o b.html; ls -la b.html | awk '{print $5}'
           node -e '
           const h=require("fs").readFileSync("b.html","utf8"); const un=t=>String(t||"").replace(/&quot;/g,"\"").replace(/&amp;/g,"&").replace(/&#39;/g,"\x27").replace(/&lt;/g,"<").replace(/&gt;/g,">");
           const re=/vrhm="([^"]+)"/g; let m,n=0; while((m=re.exec(h))&&n<12){ let j; try{j=JSON.parse(un(m[1]))}catch(e){console.log("parse fail");continue} if(!j.murl)continue; n++; console.log(n, (j.vt||"").slice(0,50), "|", j.murl.slice(0,70), "|", j.du); }'
+          done
