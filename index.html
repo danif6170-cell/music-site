@@ -2429,6 +2429,7 @@
         try { r = await api({ action: 'status', id }); lastOk = Date.now(); }
         catch (e) {
           if (e.message === 'סיסמה שגויה') throw e;
+          if (e.data) throw e;   // השרת ענה עם סיבה אמיתית (ההורדה נכשלה וכו') – מציגים אותה מיד, לא "אין חיבור"
           if (Date.now() - lastOk > 2 * 60 * 1000)
             throw new Error('📡 אין חיבור לשרת של גוגל כבר 2 דקות (בעיית אינטרנט או נטפרי). בדוק את החיבור ונסה שוב.');
           continue;
