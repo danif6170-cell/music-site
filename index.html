@@ -534,6 +534,7 @@
     #relayBox{z-index:980 !important}
     #whBox{position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}
     #whBox[hidden]{display:none}
+    #srcBtn.on{background:#0e7490!important;color:#fff!important}
     #anonBtn.on{background:#111827!important;color:#fff!important}
     body.anon .bottom{box-shadow:0 0 0 3px #111827 inset;border-radius:16px}
     #webVid{display:block;width:100%;padding:9px;border:0;background:#c62828;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
@@ -586,7 +587,7 @@
       <div class="msg bot welcome" id="welcome">
         <div class="big">🎶</div>
         <b>מה נשמע היום?</b><br>
-        <span class="muted">🎵 שיר – שם השיר או הזמר<br>🎓 הרצאה – שם השיעור או קישור<br>🎬 וידאו – שם הסרטון או קישור<br>🔗 קישור מכל אתר (לא רק יוטיוב) – בוחרים 🎵 לשמע/פודקאסט (MP3) או 🎬 לווידאו (MP4)<br>💿 אלבום – שם האלבום (+ הזמר) או קישור לפלייליסט – כל השירים בקובץ ZIP<br>
+        <span class="muted">🎵 שיר – שם השיר או הזמר<br>🎓 הרצאה – שם השיעור או קישור<br>🎬 וידאו – שם הסרטון או קישור<br>🔗 קישור מכל אתר, או 🌍 חיפוש בכל הרשת (באישור המנהל) – 🎵 לשמע/פודקאסט, 🎬 לווידאו<br>💿 אלבום – שם האלבום (+ הזמר) או קישור לפלייליסט – כל השירים בקובץ ZIP<br>
           📋 כמה שירים ביחד – במצב 🎵 שיר, כל שיר בשורה (Shift+Enter) – מקבלים ZIP אחד</span>
       </div>
     </div>
@@ -635,6 +636,7 @@
         <button type="button" id="favBtn">⭐ חדשים מהמועדפים</button>
         <button type="button" id="idBtn">🎵 זהה שיר</button>
         <button type="button" id="cutBtn">✂️ חיתוך</button>
+        <button type="button" id="srcBtn" hidden title="מאיפה להוריד: רק יוטיוב, או לחפש בכל הרשת">📺 יוטיוב</button>
         <button type="button" id="anonBtn" hidden title="הורדה בלי היסטוריה – גם לא בגיטהאב (רק למנהל)">🕶️ אנונימי</button>
       </div>
       <div id="cutRow" hidden>✂️ רק מ- <input id="cutFrom" placeholder="0:30" inputmode="numeric"> עד <input id="cutTo" placeholder="1:15" inputmode="numeric">
@@ -1314,6 +1316,8 @@
       const tools = admin || f.includes('tools');
       $('openTools').style.display = tools ? '' : 'none';
       $('anonBtn').hidden = !admin || !!IMP;
+      $('srcBtn').hidden = !(admin || f.indexOf('sites') >= 0);
+      if ($('srcBtn').hidden && SRC_WEB) $('srcBtn').click();
       $('openWeb').style.display = (admin || (ME.features || []).indexOf('web') >= 0) && !IMP ? '' : 'none';
       $('todayBar').style.display = tools ? '' : 'none';
       if (!tools) { $('tools').classList.remove('open'); $('toolsBg').classList.remove('open'); }
@@ -2334,7 +2338,7 @@
       try { code = m === 'video' ? sessionStorage.getItem('videoCode') || '' : ''; } catch (e) {}
       for (let i = 0; i < 4; i++) {
         try { return await api({ query, mode: m, videoCode: code || undefined, quality: qualityFor(m), max: extra.max, cut: extra.cut, studio: extra.studio,
-                                 liveCh: extra.liveCh, live: extra.live, anon: ANON_ON || undefined }); }
+                                 liveCh: extra.liveCh, live: extra.live, anon: ANON_ON || undefined, src: SRC_WEB && (m === 'song' || m === 'video') ? 'web' : undefined }); }
         catch (e) {
           if (!(e.data && e.data.needVideoCode)) throw e;
           try { sessionStorage.removeItem('videoCode'); } catch (e2) {}
@@ -2946,6 +2950,15 @@
       try { await favLoad(); } catch (e) { return toast('❌ ' + e.message); }
       if (!FAV.length) { openLib(true); document.querySelector('#lib .tabs [data-t="fav"]').click(); return toast('⭐ קודם הוסף זמרים מועדפים'); }
       showList('⭐ חדשים מהזמרים שלך', 'song', async () => ({ items: (await api({ action: 'favNew' })).items, cont: null }), 'מחפש שירים חדשים של ' + FAV.length + ' זמרים...');
+    };
+
+    /* ================= 🌍 מקור: יוטיוב / כל הרשת (רק למי שהמנהל אישר "אתרים אחרים") ================= */
+    var SRC_WEB = false;   // var: נקרא גם מ-applyMe לפני השורה הזו
+    $('srcBtn').onclick = () => {
+      SRC_WEB = !SRC_WEB;
+      $('srcBtn').classList.toggle('on', SRC_WEB);
+      $('srcBtn').textContent = SRC_WEB ? '🌍 כל הרשת' : '📺 יוטיוב';
+      toast(SRC_WEB ? '🌍 חיפוש בכל הרשת (סאונדקלאוד, אתרי חדשות ועוד) – לא רק ביוטיוב' : '📺 חיפוש ביוטיוב');
     };
 
     /* ================= 🕶️ אנונימי (רק למנהל) – לא נשמר כלום, נכבה כשסוגרים/מרעננים את הדף ================= */
