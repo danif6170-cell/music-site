@@ -2228,6 +2228,37 @@
     function showPicks(query, m) {
       return showList('🔎 ' + query, m, cont => api({ action: 'preview', query, mode: m, cont: cont || undefined }), 'מחפש את כל התוצאות...', query);
     }
+    // 🌍 תוצאות מכל הרשת – בוחרים מה להוריד (⬇️) או לצפות מיד (▶️)
+    async function showWebList(query, m) {
+      $('welcome').style.display = 'none';
+      bubble(meCls(m), '🌍 ' + esc(shortQ(query)));
+      const box = bubble('bot', '<div class="status">🌍 מחפש בכל הרשת...</div>');
+      let r;
+      try { r = await api({ action: 'webPreview', query, mode: m }); }
+      catch (e) { box.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return; }
+      if (!r.items || !r.items.length) { box.innerHTML = '<span class="err">🌍 לא נמצאו תוצאות ברשת לחיפוש הזה – נסה לנסח אחרת</span>'; return; }
+      const canPlay = ME && (ME.role === 'admin' || (ME.features || []).indexOf('web') >= 0);
+      box.innerHTML = '<b>🌍 תוצאות מכל הרשת – ⬇️ להוריד' + (canPlay ? ' · ▶️ לצפות מיד' : '') + ':</b> <span class="muted">' + r.items.length + '</span><div class="picks"></div>';
+      const list = box.querySelector('.picks');
+      r.items.forEach(v => {
+        const row = document.createElement('div'); row.className = 'prow';
+        row.innerHTML = '<div class="pick">' + (v.thumb ? '<img loading="lazy" alt="" src="' + esc(v.thumb) + '" onerror="this.style.visibility=\'hidden\'">' : '<span style="font-size:28px">🎬</span>') +
+          '<span>' + esc(v.title || v.url) + '<small>🌐 ' + esc(v.site || '') + (v.dur ? ' · ' + esc(v.dur) : '') + '</small></span></div>' +
+          (canPlay ? '<button type="button" class="dlb play" title="לצפות מיד (בלי להוריד)">▶️</button>' : '') +
+          '<button type="button" class="dlb" title="הורדה">⬇️</button>';
+        const slot = document.createElement('div'); slot.className = 'pslot';
+        const pb = row.querySelector('.play');
+        if (pb) pb.onclick = () => relayWatch({ name: (v.title || 'סרטון').slice(0, 80), vod: { url: v.url, ref: v.url, title: (v.title || 'סרטון').slice(0, 80) } });
+        const btn = row.querySelector('.dlb:not(.play)');
+        btn.onclick = async () => {
+          btn.disabled = true; btn.textContent = '⏳';
+          const ok = await runInline(slot, v.url, m, v.title || v.url);
+          btn.disabled = false; btn.textContent = ok ? '✅' : '⬇️'; btn.classList.toggle('done', ok);
+        };
+        list.appendChild(row); list.appendChild(slot);
+      });
+    }
+
     // רשימת סרטונים עם ⬇️ לכל אחד (חיפוש / חדשים מהמועדפים)
     async function showList(label, m, fetchPage, loadingText, query) {
       $('welcome').style.display = 'none';
@@ -2404,6 +2435,7 @@
         const studio = confirm('🎙️ רק סינגלים רשמיים?\n\nאישור = רק השירים עצמם מהאולפון – בלי הופעות, ביצועים מיוחדים (מצעד, אקוסטי, סשן), מחרוזות, מיקסים, קאברים, ראיונות וטיזרים\nביטול = הכול');
         return runRequest(one, 'album', '📺 ' + (byName ? one : 'ערוץ: ' + one.replace(/^https?:\/\/(www\.)?/, '')) + ' (' + max + (studio ? ', רק מאולפון' : '') + ')', { max, studio });
       }
+      if (SRC_WEB && (mode === 'song' || mode === 'video' || mode === 'lecture') && !/^https?:\/\//.test(one)) return showWebList(one, mode);   // 🌍 רשימת תוצאות מכל הרשת
       if (pickOn && !SRC_WEB && !ANON_ON && (mode === 'song' || mode === 'video' || mode === 'lecture') && !/^https?:\/\//.test(one)) return showPicks(one, mode);   // 🌍/🕶️ – הורדה ישירה, בלי רשימת יוטיוב
       runRequest(one, mode);
     });
