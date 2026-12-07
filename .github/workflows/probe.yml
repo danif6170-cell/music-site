@@ -10,4 +10,4 @@ jobs:
     steps:
       - run: |
           curl -sI "${{ inputs.url }}" | grep -iE "^HTTP|^age|^last-modified|^etag|^cache"
-          echo "anonBtn: $(curl -s "${{ inputs.url }}?x=$RANDOM" | grep -c anonBtn)  sessLoad: $(curl -s "${{ inputs.url }}?y=$RANDOM" | grep -c sessLoad)  webVid: $(curl -s "${{ inputs.url }}?z=$RANDOM" | grep -c webVid)"
+          curl -s "${{ inputs.url }}?q=$RANDOM" -o i.html; for k in webVid rbFocus fltSaveBtn vwWarm "indexOf('web') >= 0 \&\& !IMP" "קישור מכל אתר" sessLoad anonBtn; do echo "$k: $(grep -c "$k" i.html)"; done
