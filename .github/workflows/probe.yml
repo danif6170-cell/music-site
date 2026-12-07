@@ -10,7 +10,4 @@ jobs:
     steps:
       - run: |
           curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36" "${{ inputs.url }}" -o p.html; ls -la p.html
-          echo "== media files"; sed 's/\\\//\//g' p.html | grep -oiE "(https?:)?//[^\"' <>]+\.(mp3|m4a|mp4|m3u8|aac|ogg|wav)[^\"' <>]*" | sort -u | head
-          echo "== tags"; grep -oiE "<(iframe|audio|video|source)[^>]{0,300}" p.html | head -20
-          echo "== players"; grep -oiE "[a-z0-9_.-]*(player|audio|media|vimeo|youtube|soundcloud|spotify|drive\.google|wistia|jwplayer|kaltura|sproutvideo|bunny|cloudflarestream)[^\"' <>]{0,120}" p.html | sort -u | head -40
-          echo "== subscribers"; grep -c "למנויים" p.html || true
+          for k in vaya-main-video loadSource m3u8 "\.src=" data-src data-hls data-video wp-json admin-ajax vaya_one_player subscription "\.mp4" stream cdn bunny b-cdn mediadelivery; do echo "== $k"; grep -oE ".{0,220}$k.{0,260}" p.html | head -4; done
