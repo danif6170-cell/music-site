@@ -534,6 +534,8 @@
     #relayBox{z-index:980 !important}
     #whBox{position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}
     #whBox[hidden]{display:none}
+    #anonBtn.on{background:#111827!important;color:#fff!important}
+    body.anon .bottom{box-shadow:0 0 0 3px #111827 inset;border-radius:16px}
     #webVid{display:block;width:100%;padding:9px;border:0;background:#c62828;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
     #webVid[hidden]{display:none}
     #webUnlock{display:block;width:100%;padding:9px;border:0;background:#1e40af;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
@@ -633,6 +635,7 @@
         <button type="button" id="favBtn">⭐ חדשים מהמועדפים</button>
         <button type="button" id="idBtn">🎵 זהה שיר</button>
         <button type="button" id="cutBtn">✂️ חיתוך</button>
+        <button type="button" id="anonBtn" hidden title="הורדה בלי היסטוריה – גם לא בגיטהאב (רק למנהל)">🕶️ אנונימי</button>
       </div>
       <div id="cutRow" hidden>✂️ רק מ- <input id="cutFrom" placeholder="0:30" inputmode="numeric"> עד <input id="cutTo" placeholder="1:15" inputmode="numeric">
         <span>(דקות:שניות – לשיר או סרטון אחד)</span></div>
@@ -1310,6 +1313,7 @@
       // 🧰 כלים – רק למנהל או למי שהמנהל אישר לו
       const tools = admin || f.includes('tools');
       $('openTools').style.display = tools ? '' : 'none';
+      $('anonBtn').hidden = !admin || !!IMP;
       $('openWeb').style.display = (admin || (ME.features || []).indexOf('web') >= 0) && !IMP ? '' : 'none';
       $('todayBar').style.display = tools ? '' : 'none';
       if (!tools) { $('tools').classList.remove('open'); $('toolsBg').classList.remove('open'); }
@@ -2330,7 +2334,7 @@
       try { code = m === 'video' ? sessionStorage.getItem('videoCode') || '' : ''; } catch (e) {}
       for (let i = 0; i < 4; i++) {
         try { return await api({ query, mode: m, videoCode: code || undefined, quality: qualityFor(m), max: extra.max, cut: extra.cut, studio: extra.studio,
-                                 liveCh: extra.liveCh, live: extra.live }); }
+                                 liveCh: extra.liveCh, live: extra.live, anon: ANON_ON || undefined }); }
         catch (e) {
           if (!(e.data && e.data.needVideoCode)) throw e;
           try { sessionStorage.removeItem('videoCode'); } catch (e2) {}
@@ -2464,7 +2468,7 @@
               pct.textContent = p + '%'; bar.style.width = p + '%';
             }
           };
-          await Promise.all([worker(), worker(), worker()]);
+          await Promise.all([worker(), worker(), worker(), worker()]);
           parts.push(...got3);
           start = null;
         }
@@ -2942,6 +2946,16 @@
       try { await favLoad(); } catch (e) { return toast('❌ ' + e.message); }
       if (!FAV.length) { openLib(true); document.querySelector('#lib .tabs [data-t="fav"]').click(); return toast('⭐ קודם הוסף זמרים מועדפים'); }
       showList('⭐ חדשים מהזמרים שלך', 'song', async () => ({ items: (await api({ action: 'favNew' })).items, cont: null }), 'מחפש שירים חדשים של ' + FAV.length + ' זמרים...');
+    };
+
+    /* ================= 🕶️ אנונימי (רק למנהל) – לא נשמר כלום, נכבה כשסוגרים/מרעננים את הדף ================= */
+    let ANON_ON = false;
+    $('anonBtn').onclick = () => {
+      ANON_ON = !ANON_ON;
+      $('anonBtn').classList.toggle('on', ANON_ON);
+      $('anonBtn').textContent = ANON_ON ? '🕶️ אנונימי פעיל' : '🕶️ אנונימי';
+      document.body.classList.toggle('anon', ANON_ON);
+      toast(ANON_ON ? '🕶️ מצב אנונימי: בלי היסטוריה, וגם בגיטהאב לא נשאר כלום' : 'חזרה למצב רגיל');
     };
 
     /* ================= ✂️ חיתוך ================= */
