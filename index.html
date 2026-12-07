@@ -2265,8 +2265,11 @@
           const r = await fetchPage(cont);
           if (!box.querySelector('.picks')) {
             if (!r.items.length) {
-              box.innerHTML = '<span class="err">' + (query ? 'לא נמצאו תוצאות של זמרים מאושרים' : 'אין שירים חדשים מהחודשיים האחרונים אצל הזמרים שלך') + '</span>';
-              if (query) addRequestBtn(box, { message: 'זמרים המאושרים' }, query); return;
+              const why = !query ? 'אין שירים חדשים מהחודשיים האחרונים אצל הזמרים שלך'
+                        : r.adminFilter ? 'לא נמצאו תוצאות של זמרים מאושרים (בפאנל דלוקה הגבלת זמרים גם עליך)'
+                        : r.filtered ? 'לא נמצאו תוצאות של זמרים מאושרים' : 'לא נמצאו תוצאות ביוטיוב לחיפוש הזה';
+              box.innerHTML = '<span class="err">' + why + '</span>';
+              if (query && r.filtered && !r.adminFilter) addRequestBtn(box, { message: 'זמרים המאושרים' }, query); return;
             }
             box.innerHTML = '<b>🎵 התוצאות – ▶️ לשמוע מיד · ⬇️ להוריד · לחיצה על שיר = סימון:</b> <span class="muted cnt"></span>' +
               '<div class="selbar"><button type="button" class="go" disabled></button><button type="button" class="all">☑️ סמן הכול</button>' +
@@ -2377,7 +2380,7 @@
         const studio = confirm('🎙️ רק סינגלים רשמיים?\n\nאישור = רק השירים עצמם מהאולפון – בלי הופעות, ביצועים מיוחדים (מצעד, אקוסטי, סשן), מחרוזות, מיקסים, קאברים, ראיונות וטיזרים\nביטול = הכול');
         return runRequest(one, 'album', '📺 ' + (byName ? one : 'ערוץ: ' + one.replace(/^https?:\/\/(www\.)?/, '')) + ' (' + max + (studio ? ', רק מאולפון' : '') + ')', { max, studio });
       }
-      if (pickOn && (mode === 'song' || mode === 'video' || mode === 'lecture') && !/^https?:\/\//.test(one)) return showPicks(one, mode);
+      if (pickOn && !SRC_WEB && !ANON_ON && (mode === 'song' || mode === 'video' || mode === 'lecture') && !/^https?:\/\//.test(one)) return showPicks(one, mode);   // 🌍/🕶️ – הורדה ישירה, בלי רשימת יוטיוב
       runRequest(one, mode);
     });
 
