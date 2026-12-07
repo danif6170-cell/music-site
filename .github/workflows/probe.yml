@@ -1,0 +1,13 @@
+name: probe
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sI "${{ inputs.url }}" | grep -iE "^HTTP|^age|^last-modified|^etag|^cache"
+          echo "anonBtn: $(curl -s "${{ inputs.url }}?x=$RANDOM" | grep -c anonBtn)  sessLoad: $(curl -s "${{ inputs.url }}?y=$RANDOM" | grep -c sessLoad)  webVid: $(curl -s "${{ inputs.url }}?z=$RANDOM" | grep -c webVid)"
