@@ -2338,7 +2338,7 @@
       try { code = m === 'video' ? sessionStorage.getItem('videoCode') || '' : ''; } catch (e) {}
       for (let i = 0; i < 4; i++) {
         try { return await api({ query, mode: m, videoCode: code || undefined, quality: qualityFor(m), max: extra.max, cut: extra.cut, studio: extra.studio,
-                                 liveCh: extra.liveCh, live: extra.live, anon: ANON_ON || undefined, src: SRC_WEB && (m === 'song' || m === 'video') ? 'web' : undefined }); }
+                                 liveCh: extra.liveCh, live: extra.live, anon: ANON_ON || undefined, src: SRC_WEB && ['song', 'video', 'lecture'].includes(m) ? 'web' : undefined }); }
         catch (e) {
           if (!(e.data && e.data.needVideoCode)) throw e;
           try { sessionStorage.removeItem('videoCode'); } catch (e2) {}
@@ -2958,7 +2958,7 @@
       SRC_WEB = !SRC_WEB;
       $('srcBtn').classList.toggle('on', SRC_WEB);
       $('srcBtn').textContent = SRC_WEB ? '🌍 כל הרשת' : '📺 יוטיוב';
-      toast(SRC_WEB ? '🌍 חיפוש בכל הרשת (סאונדקלאוד, אתרי חדשות ועוד) – לא רק ביוטיוב' : '📺 חיפוש ביוטיוב');
+      toast(SRC_WEB ? '🌍 חיפוש בכל הרשת – שירים, סרטונים והרצאות (לא רק ביוטיוב)' : '📺 חיפוש ביוטיוב');
     };
 
     /* ================= 🕶️ אנונימי (רק למנהל) – לא נשמר כלום, נכבה כשסוגרים/מרעננים את הדף ================= */
