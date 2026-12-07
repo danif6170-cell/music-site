@@ -927,6 +927,14 @@
     <button class="pbtn primary" id="waOn" type="button">🔗 חבר / הפעל</button>
     <button class="pbtn" id="waOff" type="button">⏹️ כבה</button>
 
+    <h3>📱 מכשירים מחוברים</h3>
+    <div class="help">כל מכשיר/דפדפן שמחובר כרגע לחשבון – שלך ושל המשתמשים. אם יש מכשיר שאתה לא מכיר – נתק אותו, ואם נכנסו עם קוד המנהל – החלף את הקוד.</div>
+    <label><input type="checkbox" id="odUsers"> 📱 מכשיר אחד לכל משתמש (כניסה ממכשיר חדש מנתקת את הקודם)</label><br>
+    <label><input type="checkbox" id="odAdmin"> 👑 מכשיר אחד גם לחשבון המנהל</label>
+    <button class="pbtn" id="sessLoad" type="button">🔄 הצג מכשירים מחוברים</button>
+    <div id="sessList"></div>
+    <button class="pbtn" id="sessOthers" type="button" hidden>🔌 נתק את כל המכשירים חוץ מזה</button>
+
     <h3>🛡️ סינון תוכן (לדפדפן)</h3>
     <div class="help">רמות: <b>פתוח</b> · <b>בסיסי</b> – חוסם אתרים לא צנועים, הימורים ואתרים מזיקים · <b>מחמיר</b> – גם רשתות חברתיות ואתרי סרטונים, בדיקת תוכן הדף, והתמונות מוסתרות · <b>רק אתרים מאושרים</b>.<br>להוריד רמה, לפתוח זמנית או לשנות את הקוד – רק עם קוד הגישה.</div>
     <div id="fltBox">
@@ -1242,7 +1250,16 @@
       return u;
     }
 
+    // 📱 שם המכשיר (מוצג למנהל ברשימת המכשירים המחוברים)
+    const DEV_NAME = (() => {
+      const u = navigator.userAgent;
+      const os = /Android/i.test(u) ? 'אנדרואיד' : /iPhone|iPad/i.test(u) ? 'אייפון' : /Windows/i.test(u) ? 'מחשב Windows' : /Mac OS/i.test(u) ? 'מק' : /Linux/i.test(u) ? 'לינוקס' : 'מכשיר';
+      const br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'סמסונג' : /Firefox/.test(u) ? 'Firefox' : /Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'דפדפן';
+      const m = (u.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/) || [])[1];
+      return os + (m && !/^K$/.test(m) ? ' (' + m.trim() + ')' : '') + ' · ' + br;
+    })();
     async function raw(body) {
+      if (/Login$|^verifyCode$/.test(body.action || '')) body = Object.assign({ dev: DEV_NAME }, body);
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1274,7 +1291,7 @@
       if (data.error) {
         if (data.login && !retried) {
           LS.del('musicToken'); ME = null;
-          await askLogin('החיבור הסתיים – היכנס שוב');
+          await askLogin(data.error && data.error !== 'נדרשת התחברות' ? data.error : 'החיבור הסתיים – היכנס שוב');
           return api(body, true);
         }
         if (data.shabbat) showShabbat(data.shabbat);
@@ -1487,7 +1504,7 @@
     let UD = null, uEdit = null;
     async function loadUsers() {
       try { UD = await api({ action: 'users' }); drawUsers(); } catch (e) { $('uList').textContent = '❌ ' + e.message; }
-      fltLoad();
+      fltLoad(); sessLoad();
     }
     function drawUsers() {
       if (!$('uFeats').children.length) {
@@ -3296,6 +3313,36 @@
     }
     $('waGo').onclick = waSendNow;
     $('waText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); waSendNow(); } };
+
+    // ===== 📱 מכשירים מחוברים =====
+    async function sessLoad() {
+      $('sessList').innerHTML = '⏳';
+      try {
+        const r = await api({ action: 'sessions' });
+        $('odUsers').checked = r.cfg.users; $('odAdmin').checked = r.cfg.admin;
+        const groups = {}; r.list.forEach(x => (groups[x.email] = groups[x.email] || []).push(x));
+        $('sessList').innerHTML = Object.keys(groups).map(em => {
+          const g = groups[em], warn = g.length > 1 ? ' <b style="color:#dc2626">⚠️ ' + g.length + ' מכשירים</b>' : '';
+          return '<div style="border:1px solid #ddd;border-radius:10px;padding:8px;margin:6px 0"><b>' + esc(g[0].name || em) + '</b> <span class="muted" style="font-size:12px">' + esc(em) + '</span>' + warn +
+            g.map(x => '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:1px dashed #ddd;padding-top:6px;margin-top:6px;font-size:14px"><div>📱 ' + esc(x.dev) +
+              (x.via ? ' · ' + esc(x.via) : '') + '<br><span class="muted" style="font-size:12px">נכנס: ' + (x.created ? when(x.created) : '?') + ' · פעיל לאחרונה: ' + (x.seen ? when(x.seen) : '?') + '</span></div>' +
+              (x.me ? '<b style="color:#16a34a;white-space:nowrap">✅ המכשיר הזה</b>' : '<button type="button" class="pbtn" data-kill="' + x.id + '" style="width:auto;white-space:nowrap">🔌 נתק</button>') + '</div>').join('') + '</div>';
+        }).join('') || '<div class="muted">אין מכשירים מחוברים</div>';
+        $('sessList').querySelectorAll('[data-kill]').forEach(b => b.onclick = async () => {
+          if (!confirm('לנתק את המכשיר הזה? הוא יצטרך להתחבר מחדש.')) return;
+          try { await api({ action: 'sessKill', id: b.dataset.kill }); toast('🔌 נותק'); sessLoad(); } catch (e) { alert(e.message); }
+        });
+        $('sessOthers').hidden = r.list.length < 2;
+      } catch (e) { $('sessList').textContent = '❌ ' + e.message; }
+    }
+    $('sessLoad').onclick = sessLoad;
+    $('sessOthers').onclick = async () => {
+      if (!confirm('לנתק את כל המכשירים (שלך ושל כל המשתמשים) חוץ מהמכשיר הזה?\nכולם יצטרכו להתחבר מחדש.')) return;
+      try { const r = await api({ action: 'sessKill', others: true }); toast('🔌 נותקו ' + r.n + ' מכשירים'); sessLoad(); } catch (e) { alert(e.message); }
+    };
+    $('odUsers').onchange = e => api({ action: 'oneDev', users: e.target.checked }).then(() => toast('✅ נשמר')).catch(er => alert(er.message));
+    $('odAdmin').onchange = e => { if (e.target.checked && !confirm('👑 מכשיר אחד גם למנהל:\nכשתיכנס מהמחשב – הטלפון יתנתק, ולהפך.\nלהפעיל?')) { e.target.checked = false; return; }
+      api({ action: 'oneDev', admin: e.target.checked }).then(() => toast('✅ נשמר')).catch(er => alert(er.message)); };
 
     // ===== 🛡️ סינון תוכן =====
     const FLT = { names: ['פתוח', 'בסיסי', 'מחמיר', 'רק אתרים מאושרים'] };
