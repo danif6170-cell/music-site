@@ -534,6 +534,15 @@
     #relayBox{z-index:980 !important}
     #whBox{position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}
     #whBox[hidden]{display:none}
+    #fltPick{position:fixed;inset:0;z-index:995;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:12px}
+    #fltPick[hidden]{display:none}
+    #fltPick .fp-card{background:#fff;color:#111;border-radius:16px;padding:16px;max-width:420px;width:100%;display:grid;gap:10px}
+    #fltPick .fp-list{display:grid;gap:8px}
+    #fltPick .fp-list button{display:grid;text-align:right;gap:2px;padding:10px 12px;border:2px solid #e5e7eb;border-radius:12px;background:#f9fafb;font:inherit;font-weight:700;cursor:pointer}
+    #fltPick .fp-list button small{font-weight:400;color:#666;font-size:12px}
+    #fltPick .fp-list button.cur{border-color:#2563eb;background:#eff6ff}
+    #fltPick .muted{color:#666!important}
+    #fltPick .pbtn{background:#e5e7eb!important;color:#111!important;border:0}
     #srcBtn.on{background:#0e7490!important;color:#fff!important}
     #anonBtn.on{background:#111827!important;color:#fff!important}
     body.anon .bottom{box-shadow:0 0 0 3px #111827 inset;border-radius:16px}
@@ -817,6 +826,20 @@
       <div id="whList"></div>
     </div>
   </div>
+  <div id="fltPick" hidden>
+    <div class="fp-card">
+      <b>🛡️ רמת הסינון שלי</b>
+      <div class="fp-list">
+        <button type="button" data-l="0">🟢 פתוח<small>בלי סינון</small></button>
+        <button type="button" data-l="1">🟡 בסיסי<small>חוסם אתרים לא צנועים, הימורים ומזיקים</small></button>
+        <button type="button" data-l="2">🟠 מחמיר<small>+ רשתות חברתיות ואתרי סרטונים, בדיקת תוכן, בלי תמונות</small></button>
+        <button type="button" data-l="3">🔴 רק אתרים מאושרים<small>רק מה שהוספת לרשימה, בלי חיפוש ברשת</small></button>
+        <button type="button" data-l="4">🔒 הרמטי<small>רק אתרים מאושרים, בלי תמונות, בלי וידאו ובלי הורדה מאתרים אחרים</small></button>
+      </div>
+      <div class="muted" style="font-size:12px">להעלות רמה – מיד. להוריד רמה – רק עם קוד הגישה.</div>
+      <button type="button" class="pbtn" id="fpClose">סגור</button>
+    </div>
+  </div>
   <div id="webBox" hidden>
     <div class="webbar">
       <button type="button" id="webClose" title="סגור">✕</button>
@@ -941,13 +964,14 @@
     <button class="pbtn" id="sessOthers" type="button" hidden>🔌 נתק את כל המכשירים חוץ מזה</button>
 
     <h3>🛡️ סינון תוכן (לדפדפן)</h3>
-    <div class="help">רמות: <b>פתוח</b> · <b>בסיסי</b> – חוסם אתרים לא צנועים, הימורים ואתרים מזיקים · <b>מחמיר</b> – גם רשתות חברתיות ואתרי סרטונים, בדיקת תוכן הדף, והתמונות מוסתרות · <b>רק אתרים מאושרים</b>.<br>להוריד רמה, לפתוח זמנית או לשנות את הקוד – רק עם קוד הגישה.</div>
+    <div class="help">רמות: <b>פתוח</b> · <b>בסיסי</b> – חוסם אתרים לא צנועים, הימורים ואתרים מזיקים · <b>מחמיר</b> – גם רשתות חברתיות ואתרי סרטונים, בדיקת תוכן הדף, והתמונות מוסתרות · <b>רק אתרים מאושרים</b> · <b>🔒 הרמטי</b> – רק אתרים מאושרים, בלי תמונות, בלי וידאו בדפדפן, בלי חיפוש ברשת ובלי הורדה מאתרים אחרים.<br>להוריד רמה, לפתוח זמנית או לשנות את הקוד – רק עם קוד הגישה.</div>
     <div id="fltBox">
-      <label>הרמה שלי (מנהל): <select id="fltAdmin"><option value="0">פתוח</option><option value="1">בסיסי</option><option value="2">מחמיר</option><option value="3">רק אתרים מאושרים</option></select></label><br>
-      <label>רמה רגילה למשתמשים: <select id="fltDef"><option value="0">פתוח</option><option value="1">בסיסי</option><option value="2">מחמיר</option><option value="3">רק אתרים מאושרים</option></select></label>
+      <label>הרמה שלי (מנהל): <select id="fltAdmin"><option value="0">פתוח</option><option value="1">בסיסי</option><option value="2">מחמיר</option><option value="3">רק אתרים מאושרים</option><option value="4">🔒 הרמטי</option></select></label><br>
+      <label>רמה רגילה למשתמשים: <select id="fltDef"><option value="0">פתוח</option><option value="1">בסיסי</option><option value="2">מחמיר</option><option value="3">רק אתרים מאושרים</option><option value="4">🔒 הרמטי</option></select></label>
       <div class="help">✅ אתרים מאושרים (תמיד פתוחים, אחד בשורה):</div><textarea id="fltWhite" placeholder="example.com"></textarea>
       <div class="help">⛔ אתרים חסומים (תמיד חסומים, אחד בשורה):</div><textarea id="fltBlack" placeholder="example.com"></textarea>
       <div class="help" id="fltPinInfo"></div>
+      <button class="pbtn" id="fltPickBtn" type="button">🛡️ בחירה מהירה של הרמה שלי</button>
       <button class="pbtn primary" id="fltSaveBtn" type="button">💾 שמור סינון</button>
       <button class="pbtn" id="fltPinBtn" type="button">🔑 קבע / שנה קוד גישה</button>
     </div>
@@ -3376,7 +3400,7 @@
       api({ action: 'oneDev', admin: e.target.checked }).then(() => toast('✅ נשמר')).catch(er => alert(er.message)); };
 
     // ===== 🛡️ סינון תוכן =====
-    const FLT = { names: ['פתוח', 'בסיסי', 'מחמיר', 'רק אתרים מאושרים'] };
+    const FLT = { names: ['פתוח', 'בסיסי', 'מחמיר', 'רק אתרים מאושרים', 'הרמטי'] };
     const fltErr = e => /FLT_PIN/.test(e.message) ? '❌ קוד גישה שגוי' : '❌ ' + e.message;
     function webBlocked(r) {
       const fr = $('webFrame'); fr.removeAttribute('src');
@@ -3391,7 +3415,25 @@
       catch (e) { alert(fltErr(e)); return false; }
     }
     $('webUnlock').onclick = async () => { if (await fltUnlockAsk()) webOpen(WEB.cur, null, true); };
+    async function fltPickOpen() {
+      let i; try { i = await api({ action: 'fltInfo' }); } catch (e) { return alert('❌ ' + e.message); }
+      $('fltPick').querySelectorAll('[data-l]').forEach(b => b.classList.toggle('cur', Number(b.dataset.l) === i.admin));
+      $('fltPick').hidden = false;
+    }
+    $('fpClose').onclick = () => { $('fltPick').hidden = true; };
+    $('fltPickBtn').onclick = () => fltPickOpen();
+    $('fltPick').querySelectorAll('[data-l]').forEach(b => b.onclick = async () => {
+      const body = { action: 'fltSave', admin: Number(b.dataset.l) };
+      for (let t = 0; t < 2; t++) {
+        try { await api(body); $('fltPick').hidden = true; toast('🛡️ רמת הסינון שלך: ' + FLT.names[body.admin]); if (WEB.cur) webOpen(WEB.cur, null, true); if ($('fltAdmin')) $('fltAdmin').value = body.admin; return; }
+        catch (e) {
+          if (/FLT_PIN/.test(e.message) && t === 0) { const p = prompt('🔑 הורדת רמת סינון – הזן קוד גישה:'); if (!p) return; body.pin = p; continue; }
+          return alert(fltErr(e));
+        }
+      }
+    });
     $('webFlt').onclick = async () => {
+      if (ME && ME.role === 'admin') return fltPickOpen();
       let i; try { i = await api({ action: 'fltInfo' }); } catch (e) { return alert('❌ ' + e.message); }
       const st = '🛡️ רמת הסינון שלך: ' + i.name + (i.unlockUntil ? '\n🔓 פתוח זמנית עד ' + new Date(i.unlockUntil).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '');
       if (i.unlockUntil) { if (confirm(st + '\n\nלהחזיר את הסינון עכשיו?')) { await api({ action: 'fltRelock' }).catch(() => {}); if (WEB.cur) webOpen(WEB.cur, null, true); } return; }
