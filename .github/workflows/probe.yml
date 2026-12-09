@@ -14,4 +14,6 @@ jobs:
           sed 's/\\\//\//g' p.html | grep -oE "https?://cdn[^\"' <>\\\\]*suno[^\"' <>\\\\]*\.(mp3|mp4|m4a|wav)" | sort -u | head
           grep -oE '/song/[0-9a-f-]{36}' p.html | sort -u | head -3
           grep -oE '<meta property="og:(title|audio|video)[^>]*' p.html | head
-          for id in $(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' p.html | sort | uniq -c | sort -rn | head -2 | awk '{print $2}'); do for e in mp3 mp4; do echo "$id.$e $(curl -sI -o /dev/null -w '%{http_code} %{size_download} %{content_type}' https://cdn1.suno.ai/$id.$e)"; done; done
+          id=61672255-c55f-4376-a50e-ec5a074b1aa2
+          for u in https://cdn1.suno.ai/$id.mp3 https://cdn2.suno.ai/$id.mp3 https://cdn-o.suno.com/$id.mp3 https://cdn1.suno.ai/$id.m4a "https://audiopipe.suno.ai/?item_id=$id" https://cdn1.suno.ai/$id.mp4; do echo "$u -> $(curl -sL -r 0-2000 -A 'Mozilla/5.0 Chrome/131' -e https://suno.com/ -o /tmp/x -w '%{http_code} %{content_type}' "$u") $(head -c 60 /tmp/x | tr -dc '[:print:]')"; done
+          sed 's/\\\//\//g' p.html | grep -oE '(audio_url|video_url|image_url)[^,]{0,140}' | head -6
