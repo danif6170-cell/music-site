@@ -9,24 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          pip install -q playwright
-          id=61672255-c55f-4376-a50e-ec5a074b1aa2
-          for u in "https://suno.com/embed/$id" "https://studio-api.prod.suno.com/api/clip/$id" "https://studio-api.prod.suno.com/api/gen/$id/share/" "https://suno.com/api/clip/$id"; do echo "#### $u"; curl -sL -A "Mozilla/5.0 Chrome/131" "$u" | sed 's/\\\//\//g' | grep -oE '(audio_url|"status"|is_public|detail)[^,]{0,120}' | head -4; done
-          cat > s.py <<'PY'
-          import re, sys
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as p:
-              b = p.chromium.launch(channel="chrome", headless=True, args=["--autoplay-policy=no-user-gesture-required"])
-              ctx = b.new_context(user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36")
-              pg = ctx.new_page()
-              ctx.on("response", lambda r: print("RES", r.status, r.url[:160]) if re.search(r"mp3|m4a|m3u8|audiopipe|/clip", r.url, re.I) else None)
-              pg.goto("https://suno.com/embed/61672255-c55f-4376-a50e-ec5a074b1aa2", wait_until="domcontentloaded", timeout=45000)
-              pg.wait_for_timeout(4000)
-              try: pg.mouse.click(60, 60); pg.locator("button").first.click(timeout=3000)
-              except Exception as e: print("click", str(e)[:60])
-              pg.wait_for_timeout(6000)
-              print("audio:", pg.evaluate("[...document.querySelectorAll('audio,video')].map(a=>a.currentSrc||a.src)"))
-              print("text:", pg.inner_text("body")[:200].replace("\n"," | "))
-              b.close()
-          PY
-          python s.py
+          U=https://d2lwuy8qc234o3.cloudfront.net/1/clip/61672255-c55f-4376-a50e-ec5a074b1aa2.m4a
+          for args in "" "-e https://suno.com/" "-e https://suno.com/ -H Origin:https://suno.com -r 0-"; do echo "#### $args"; curl -sL -A "Mozilla/5.0 Chrome/131" $args -D h.txt -o f.bin "$U"; grep -iE "^HTTP|content-type|content-length|content-range" h.txt; ls -la f.bin | awk '{print $5}'; head -c 80 f.bin | od -c | head -3; done
+          sudo apt-get -qq install -y ffmpeg >/dev/null 2>&1; ffprobe -v error -show_format -show_streams f.bin 2>&1 | grep -E "codec_name|format_name|duration|Invalid|error" | head
