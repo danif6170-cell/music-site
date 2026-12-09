@@ -9,10 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          pip install -q -U "yt-dlp[default]"
-          yt-dlp --version
-          yt-dlp -F "${{ inputs.url }}" 2>&1 | tail -25
-          echo "== page"
-          curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36" "${{ inputs.url }}" -o p.html; ls -la p.html | awk '{print $5}'
-          grep -oE '<title>[^<]{0,150}' p.html; sed 's/\\\//\//g' p.html | grep -oiE "https?://[^\"' <>]+\.(m3u8|mp4|mpd)[^\"' <>]{0,80}" | sort -u | head
-          grep -oiE "<iframe[^>]{0,250}" p.html | head -5; grep -oiE "(jwplayer|vimeo|youtube\.com/embed|kaltura|brightcove|player\.[a-z0-9.-]+)[^\"' <>]{0,100}" p.html | sort -u | head -15
+          curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36" -o p.html -w "final: %{url_effective} %{http_code}\n" "${{ inputs.url }}"
+          ls -la p.html | awk '{print $5}'
+          sed 's/\\\//\//g' p.html | grep -oE "https?://cdn[^\"' <>\\\\]*suno[^\"' <>\\\\]*\.(mp3|mp4|m4a|wav)" | sort -u | head
+          grep -oE '/song/[0-9a-f-]{36}' p.html | sort -u | head -3
+          grep -oE '<meta property="og:(title|audio|video)[^>]*' p.html | head
+          for id in $(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' p.html | sort | uniq -c | sort -rn | head -2 | awk '{print $2}'); do for e in mp3 mp4; do echo "$id.$e $(curl -sI -o /dev/null -w '%{http_code} %{size_download} %{content_type}' https://cdn1.suno.ai/$id.$e)"; done; done
