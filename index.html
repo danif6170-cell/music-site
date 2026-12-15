@@ -534,6 +534,10 @@
     #relayBox{z-index:980 !important}
     #whBox{position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}
     #whBox[hidden]{display:none}
+    .tgfile{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border:1px solid #d1d5db;border-radius:10px;background:rgba(37,99,235,.06)}
+    .tgfile button{white-space:nowrap}
+    .filecard{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;background:rgba(0,0,0,.04)}
+    .filecard .zi{font-size:34px}
     #fltPick{position:fixed;inset:0;z-index:995;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:12px}
     #fltPick[hidden]{display:none}
     #fltPick .fp-card{background:#fff;color:#111;border-radius:16px;padding:16px;max-width:420px;width:100%;display:grid;gap:10px}
@@ -954,6 +958,26 @@
     <div class="help" id="waInfo"></div>
     <button class="pbtn primary" id="waOn" type="button">🔗 חבר / הפעל</button>
     <button class="pbtn" id="waOff" type="button">⏹️ כבה</button>
+
+    <h3>✈️ חיבור טלגרם (להורדת קבצים מערוצים)</h3>
+    <div class="help">כדי להוריד קבצים מערוצי טלגרם (📥 ליד כל קובץ) צריך חשבון טלגרם מחובר – שלך או של מישהו קרוב, בהסכמתו. פעם אחת:
+      1) נכנסים ל-<a href="https://my.telegram.org/apps" target="_blank">my.telegram.org</a> עם מספר הטלפון של החשבון, ממלאים שם אפליקציה כלשהו ומעתיקים את api_id ואת api_hash.
+      2) ממלאים כאן ולוחצים "שלח קוד". 3) מקלידים את הקוד שהגיע לטלגרם של אותו חשבון.</div>
+    <div id="tgLogBox">
+      <div id="tgLogStat" class="help"></div>
+      <div id="tgLog1">
+        <input id="tgApiId" placeholder="api_id (מספר)" inputmode="numeric" dir="ltr">
+        <input id="tgApiHash" placeholder="api_hash" dir="ltr">
+        <input id="tgPhone" placeholder="+972501234567" dir="ltr" inputmode="tel">
+        <button class="pbtn primary" id="tgSend" type="button">📨 שלח קוד</button>
+      </div>
+      <div id="tgLog2" hidden>
+        <input id="tgCode" placeholder="הקוד שהגיע בטלגרם" inputmode="numeric" dir="ltr">
+        <input id="tgPw" type="password" placeholder="סיסמת אימות דו-שלבי (רק אם יש)" dir="ltr" autocomplete="off">
+        <button class="pbtn primary" id="tgVerify" type="button">✅ אשר</button>
+      </div>
+      <button class="pbtn" id="tgOut" type="button" hidden>🔌 נתק את החשבון</button>
+    </div>
 
     <h3>📱 מכשירים מחוברים</h3>
     <div class="help">כל מכשיר/דפדפן שמחובר כרגע לחשבון – שלך ושל המשתמשים. אם יש מכשיר שאתה לא מכיר – נתק אותו, ואם נכנסו עם קוד המנהל – החלף את הקוד.</div>
@@ -1536,7 +1560,7 @@
     let UD = null, uEdit = null;
     async function loadUsers() {
       try { UD = await api({ action: 'users' }); drawUsers(); } catch (e) { $('uList').textContent = '❌ ' + e.message; }
-      fltLoad(); sessLoad();
+      fltLoad(); sessLoad(); tgLogLoad();
     }
     function drawUsers() {
       if (!$('uFeats').children.length) {
@@ -2550,16 +2574,18 @@
       }
       api({ action: 'release', id: jobId }).catch(() => {});   // נמחק מהענן
 
-      const isVid = r.mode === 'video' || r.ext === 'mp4';
-      const isZip = r.mode === 'album' || r.mode === 'list' || r.ext === 'zip';
-      const blob = new Blob(parts, { type: isZip ? 'application/zip' : isVid ? 'video/mp4' : 'audio/mpeg' });
+      const isFile = r.mode === 'file' && !/^(mp3|mp4|m4a)$/.test(r.ext || '');   // 📦 קובץ כלשהו (מטלגרם / קישור)
+      const isVid = !isFile && (r.mode === 'video' || r.ext === 'mp4');
+      const isZip = !isFile && (r.mode === 'album' || r.mode === 'list' || r.ext === 'zip');
+      const blob = new Blob(parts, { type: isZip ? 'application/zip' : isVid ? 'video/mp4' : isFile ? 'application/octet-stream' : 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
-      const name = (r.fileName || (String(r.title || 'media').replace(/[\\/:*?"<>|]/g, '') + (isZip ? '.zip' : isVid ? '.mp4' : '.mp3')));
+      const name = (r.fileName || (String(r.title || 'media').replace(/[\\/:*?"<>|]/g, '') + (isFile ? '.' + (r.ext || 'bin') : isZip ? '.zip' : isVid ? '.mp4' : '.mp3')));
       el.innerHTML =
         '<div class="result">' +
           '<div class="rtitle">' + icon(r.mode) + ' ' + esc(r.title) + '</div>' +
           (secs ? '<span class="done-time">✓ הושלם תוך ' + fmt(secs) + '</span>' : '') +
-          (isZip ? '<div class="zipcard"><span class="zi">🗜️</span><div>קובץ ZIP עם כל השירים (' + (blob.size / 1048576).toFixed(1) +
+          (isFile ? '<div class="filecard"><span class="zi">📦</span><div>' + esc(name) + ' (' + (blob.size / 1048576).toFixed(1) + ' MB)<br><span class="muted">⚠️ קובץ מערוץ/אתר – כדאי לסרוק לפני שפותחים</span></div></div>' :
+           isZip ? '<div class="zipcard"><span class="zi">🗜️</span><div>קובץ ZIP עם כל השירים (' + (blob.size / 1048576).toFixed(1) +
                    ' MB)<br><span class="muted">אחרי ההורדה: לחיצה ימנית ← חילוץ</span></div></div>'
            : isVid ? '<video controls playsinline src="' + url + '"></video>' : '<audio controls src="' + url + '"></audio>') +
           '<div class="actions">' +
@@ -3260,6 +3286,18 @@
             d.appendChild(b);
             if ($('tgImgs').checked) b.click();
           }
+          if (p.doc && (p.doc.name || p.doc.size)) {      // 📦 קובץ בהודעה – הורדה דרך החשבון שחובר בפאנל
+            const fb = document.createElement('div'); fb.className = 'tgfile';
+            fb.innerHTML = '<span>📄 <b>' + esc(p.doc.name || 'קובץ') + '</b> <small class="muted">' + esc(p.doc.size || '') + '</small></span><button type="button">📥 הורד</button>';
+            const slot = document.createElement('div');
+            const btn = fb.querySelector('button');
+            btn.onclick = async () => {
+              btn.disabled = true; btn.textContent = '⏳';
+              const ok = await runInline(slot, 'tg:' + u + '/' + p.id, 'file', p.doc.name || 'קובץ');
+              btn.disabled = false; btn.textContent = ok ? '✅' : '📥 הורד';
+            };
+            d.appendChild(fb); d.appendChild(slot);
+          }
           if (p.vurl && p.vthumb) {
             const vb = document.createElement('button'); vb.type = 'button'; vb.textContent = '🎬 הצג סרטון';
             vb.onclick = () => tgVideo(p, d, vb);
@@ -3400,6 +3438,31 @@
     }
     $('waGo').onclick = waSendNow;
     $('waText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); waSendNow(); } };
+
+    // ===== ✈️ חיבור חשבון טלגרם (להורדת קבצים) =====
+    async function tgLogLoad(poll) {
+      let st; try { st = await api({ action: 'tgLoginState' }); } catch (e) { $('tgLogStat').textContent = '❌ ' + e.message; return; }
+      const msg = st.connected ? '✅ מחובר' + (st.name ? ': ' + st.name : '') + ' – אפשר להוריד קבצים מערוצים (📥)'
+        : st.stage === 'sending' ? '⏳ שולח קוד לטלגרם של ' + st.phone + '... (חצי דקה)'
+        : st.stage === 'code' ? '📨 נשלח קוד לטלגרם של ' + st.phone + ' – הקלד אותו כאן'
+        : st.stage === 'checking' ? '⏳ בודק את הקוד...'
+        : st.stage === 'password' ? '🔐 צריך גם את סיסמת האימות הדו-שלבי'
+        : st.stage === 'error' ? '❌ ' + st.error : 'לא מחובר';
+      $('tgLogStat').textContent = msg + (st.error && st.stage !== 'error' ? ' · ⚠️ ' + st.error : '');
+      $('tgOut').hidden = !st.connected;
+      $('tgLog1').hidden = st.connected || ['code', 'checking', 'password'].includes(st.stage);
+      $('tgLog2').hidden = st.connected || !['code', 'checking', 'password'].includes(st.stage);
+      if (poll && ['sending', 'checking'].includes(st.stage)) setTimeout(() => tgLogLoad(true), 4000);
+    }
+    $('tgSend').onclick = async () => {
+      try { await api({ action: 'tgLoginStart', apiId: $('tgApiId').value, apiHash: $('tgApiHash').value, phone: $('tgPhone').value }); tgLogLoad(true); }
+      catch (e) { alert(e.message); }
+    };
+    $('tgVerify').onclick = async () => {
+      try { await api({ action: 'tgLoginCode', code: $('tgCode').value, pw: $('tgPw').value }); $('tgPw').value = ''; tgLogLoad(true); }
+      catch (e) { alert(e.message); }
+    };
+    $('tgOut').onclick = async () => { if (!confirm('לנתק את חשבון הטלגרם מהבוט?')) return; try { await api({ action: 'tgLogout' }); tgLogLoad(); } catch (e) { alert(e.message); } };
 
     // ===== 📱 מכשירים מחוברים =====
     async function sessLoad() {
