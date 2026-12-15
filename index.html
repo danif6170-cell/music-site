@@ -3611,9 +3611,14 @@
       // קישורי מעבר של מנועי חיפוש (דורשים JavaScript) – הולכים ישר ליעד
       try {
         const u = new URL(/^https?:/i.test(url) ? url : 'https://' + url);
+        const bingU = /bing\.com$/.test(u.hostname) && u.pathname === '/ck/a' && u.searchParams.get('u');
+        let bing = '';
+        if (bingU && /^a1/.test(bingU)) { try { bing = decodeURIComponent(escape(atob(bingU.slice(2).replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) {} }
         const t = (/duckduckgo\.com$/.test(u.hostname) && u.pathname === '/l/' && u.searchParams.get('uddg')) ||
-                  (/google\./.test(u.hostname) && u.pathname === '/url' && (u.searchParams.get('q') || u.searchParams.get('url')));
+                  (/google\./.test(u.hostname) && u.pathname === '/url' && (u.searchParams.get('q') || u.searchParams.get('url'))) || bing;
         if (t) url = t;
+        // חיפוש ישן ב-DuckDuckGo (מבקש "אתה רובוט?" בלי סוף) – עוברים לבינג
+        else if (/duckduckgo\.com$/.test(u.hostname) && u.searchParams.get('q')) url = 'https://www.bing.com/search?adlt=strict&setlang=he&q=' + encodeURIComponent(u.searchParams.get('q'));
       } catch (e) {}
       if (WEB.cur && !noHist) WEB.hist.push(WEB.cur);
       WEB.urls.forEach(u => URL.revokeObjectURL(u)); WEB.urls = [];
