@@ -3618,7 +3618,7 @@
                   (/google\./.test(u.hostname) && u.pathname === '/url' && (u.searchParams.get('q') || u.searchParams.get('url'))) || bing;
         if (t) url = t;
         // חיפוש ישן ב-DuckDuckGo (מבקש "אתה רובוט?" בלי סוף) – עוברים לבינג
-        else if (/duckduckgo\.com$/.test(u.hostname) && u.searchParams.get('q')) url = 'https://www.bing.com/search?adlt=strict&setlang=he&q=' + encodeURIComponent(u.searchParams.get('q'));
+        else if (/duckduckgo\.com$/.test(u.hostname) && u.searchParams.get('q')) url = 'https://www.bing.com/search?setlang=he&q=' + encodeURIComponent(u.searchParams.get('q'));
       } catch (e) {}
       if (WEB.cur && !noHist) WEB.hist.push(WEB.cur);
       WEB.urls.forEach(u => URL.revokeObjectURL(u)); WEB.urls = [];
