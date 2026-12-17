@@ -50,8 +50,8 @@ while True:
         json.dump({"client_payload": job}, f); f.close()
         env = dict(os.environ, Q=str(job.get("query") or ""), MODE=str(job.get("mode") or "relay"), JOB=str(job.get("id") or "vw"),
                    CB=str(job.get("callback") or CB), KEY=str(job.get("key") or KEY), PREFIX="", GITHUB_EVENT_PATH=f.name)
-        log("job", job.get("rid"), str(job.get("query"))[:80])
-        procs.append(subprocess.Popen([sys.executable, "dl.py"], env=env))
+        log("job", job.get("rid"))   # 🔒 המאגר ציבורי – לא כותבים בלוג מה צופים
+        procs.append(subprocess.Popen([sys.executable, "dl.py"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         last_job = time.time()
     want = (r.get("want") or 0) / 1000
     idle = time.time() - max(last_job, want)

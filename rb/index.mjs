@@ -9,7 +9,8 @@ import path from 'path';
 const cp = (() => { try { return JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).client_payload || {}; } catch { return {}; } })();
 const GAS = cp.callback || process.env.GAS_URL, KEY = cp.key || process.env.BOT_KEY, UID = String(cp.uid || '');
 const RUN_MS = 330 * 60 * 1000, t0 = Date.now();
-const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+// 🔒 המאגר ציבורי – בלוג לא נכתבות כתובות אתרים
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a.map(x => String(x).replace(/https?:\/\/\S+|www\.\S+/g, '<link>')));
 
 async function api(body) {
   for (let i = 0; i < 3; i++) {
