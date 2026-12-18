@@ -61,12 +61,60 @@ def channels():
 
 
 def search(q):
-    """🔎 חיפוש ערוצים בטלגרם (כמו בחיפוש של האפליקציה) – רק ערוצים."""
+    """🔎 חיפוש כמו באפליקציה – וסלחני לכתיב: גרסאות כתיב (א/ע, ה/א...), כל מילה לחוד, וחיפוש בהודעות של כל טלגרם.
+    התוצאות מדורגות לפי הדמיון לשם שחיפשת ולפי מספר המנויים."""
+    import difflib, re as _re
     from telethon.tl.functions.contacts import SearchRequest
-    r = client(SearchRequest(q=q[:64], limit=40))
+    from telethon.tl.functions.messages import SearchGlobalRequest
+    from telethon.tl.types import InputMessagesFilterEmpty, InputPeerEmpty
+    q = q.strip()[:64]
+    found = {}
+
+    def take(chats):
+        for e in chats or []:
+            if getattr(e, "title", None) is None or getattr(e, "left", False) and not getattr(e, "username", None):
+                continue
+            ENT[e.id] = e
+            found.setdefault(e.id, e)
+
+    def csearch(t):
+        try:
+            take(client(SearchRequest(q=t, limit=50)).chats)
+        except Exception:
+            pass
+
+    csearch(q)
+    # גרסאות כתיב: א↔ע, ה↔א בסוף מילה, בלי רווחים
+    words = [w for w in _re.split(r"\s+", q) if w]
+    variants = []
+    for i, w in enumerate(words):
+        for a2, b2 in (("א", "ע"), ("ע", "א"), ("ה", "א"), ("ט", "ת"), ("ת", "ט"), ("כ", "ק"), ("ק", "כ"), ("ו", "")):
+            if a2 in w:
+                variants.append(" ".join(words[:i] + [w.replace(a2, b2, 1)] + words[i + 1:]))
+    variants += ["".join(words)] + [w for w in words if len(w) >= 3]
+    seen = {q}
+    for v in variants:
+        if len(found) >= 25:
+            break
+        if v and v not in seen:
+            seen.add(v)
+            csearch(v)
+    # חיפוש בהודעות של כל טלגרם – מוצא ערוצים שכותבים על הנושא
+    try:
+        r = client(SearchGlobalRequest(q=q, filter=InputMessagesFilterEmpty(), min_date=None, max_date=None,
+                                       offset_rate=0, offset_peer=InputPeerEmpty(), offset_id=0, limit=60))
+        take(r.chats)
+    except Exception:
+        pass
+    ql = q.lower().replace("ע", "א")
+
+    def score(e):
+        t = (getattr(e, "title", "") or "").lower().replace("ע", "א")
+        sim = difflib.SequenceMatcher(None, ql, t).ratio() + (0.5 if ql in t else 0)
+        return sim + min((getattr(e, "participants_count", 0) or 0) / 2e6, 0.3)
+
     out = []
-    for e in r.chats:                                 # ערוצים וקבוצות ציבוריות
-        ENT[e.id] = e
+    for e in sorted(found.values(), key=score, reverse=True)[:50]:
         out.append({"id": e.id, "title": getattr(e, "title", ""), "u": getattr(e, "username", "") or "",
                     "kind": "channel" if getattr(e, "broadcast", False) else "group",
                     "members": getattr(e, "participants_count", None) or 0})
