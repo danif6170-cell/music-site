@@ -61,8 +61,7 @@ def channels():
 
 
 def search(q):
-    """🔎 חיפוש כמו באפליקציה – וסלחני לכתיב: גרסאות כתיב (א/ע, ה/א...), כל מילה לחוד, וחיפוש בהודעות של כל טלגרם.
-    התוצאות מדורגות לפי הדמיון לשם שחיפשת ולפי מספר המנויים."""
+    """🔎 חיפוש ערוצים/קבוצות – מהיר: חיפוש אנשי קשר + חיפוש גלובלי, וסלחני קצת לכתיב (א/ע). מדורג לפי דמיון ומנויים."""
     import difflib, re as _re
     from telethon.tl.functions.contacts import SearchRequest
     from telethon.tl.functions.messages import SearchGlobalRequest
@@ -72,7 +71,7 @@ def search(q):
 
     def take(chats):
         for e in chats or []:
-            if getattr(e, "title", None) is None or getattr(e, "left", False) and not getattr(e, "username", None):
+            if getattr(e, "title", None) is None:
                 continue
             ENT[e.id] = e
             found.setdefault(e.id, e)
@@ -83,34 +82,29 @@ def search(q):
         except Exception:
             pass
 
-    csearch(q)
-    # גרסאות כתיב: א↔ע, ה↔א בסוף מילה, בלי רווחים
-    words = [w for w in _re.split(r"\s+", q) if w]
-    variants = []
-    for i, w in enumerate(words):
-        for a2, b2 in (("א", "ע"), ("ע", "א"), ("ה", "א"), ("ט", "ת"), ("ת", "ט"), ("כ", "ק"), ("ק", "כ"), ("ו", "")):
-            if a2 in w:
-                variants.append(" ".join(words[:i] + [w.replace(a2, b2, 1)] + words[i + 1:]))
-    variants += ["".join(words)] + [w for w in words if len(w) >= 3]
-    seen = {q}
-    for v in variants:
-        if len(found) >= 25:
-            break
-        if v and v not in seen:
-            seen.add(v)
-            csearch(v)
-    # חיפוש בהודעות של כל טלגרם – מוצא ערוצים שכותבים על הנושא
-    try:
-        r = client(SearchGlobalRequest(q=q, filter=InputMessagesFilterEmpty(), min_date=None, max_date=None,
-                                       offset_rate=0, offset_peer=InputPeerEmpty(), offset_id=0, limit=60))
-        take(r.chats)
+    csearch(q)                                   # 1) חיפוש ישיר
+    try:                                         # 2) חיפוש גלובלי (לפי הודעות) – תופס גם שמות לא מדויקים
+        take(client(SearchGlobalRequest(q=q, filter=InputMessagesFilterEmpty(), min_date=None, max_date=None,
+                                        offset_rate=0, offset_peer=InputPeerEmpty(), offset_id=0, limit=50)).chats)
     except Exception:
         pass
-    ql = q.lower().replace("ע", "א")
+    if len(found) < 3:                           # 3) רק אם כמעט ריק – עד 2 גרסאות כתיב (מהיר)
+        extra = []
+        nospace = "".join(q.split())
+        if nospace != q:
+            extra.append(nospace)
+        for a2, b2 in (("א", "ע"), ("ע", "א")):
+            if a2 in q:
+                extra.append(q.replace(a2, b2)); break
+        for v in extra[:2]:
+            csearch(v)
+
+    ql = q.lower().replace("ע", "א").replace(" ", "")
 
     def score(e):
         t = (getattr(e, "title", "") or "").lower().replace("ע", "א")
-        sim = difflib.SequenceMatcher(None, ql, t).ratio() + (0.5 if ql in t else 0)
+        tc = t.replace(" ", "")
+        sim = difflib.SequenceMatcher(None, ql, tc).ratio() + (0.6 if ql and ql in tc else 0)
         return sim + min((getattr(e, "participants_count", 0) or 0) / 2e6, 0.3)
 
     out = []
