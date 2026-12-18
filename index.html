@@ -3208,7 +3208,7 @@
         const r = await tgwCall({ t: 'dialogs' }, t => feed.innerHTML = '<div class="muted">' + t + '</div>');
         feed.innerHTML = '<input class="pin" id="tgaQ" placeholder="🔎 חיפוש ערוצים וקבוצות בכל טלגרם (ואז Enter)"><div id="tgaRes"></div>' +
                          '<div class="help">📱 ' + r.list.length + ' ערוצים וקבוצות בחשבון</div>';
-        $('tgaQ').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) tgaSearch(e.target.value.trim()); };
+        $('tgaQ').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) tgaGo(e.target.value.trim()); };
         const sv = document.createElement('div'); sv.id = 'tgaSaved'; $('tgaRes').after(sv); tgaSavedDraw();
         r.list.forEach(ch => {
           const b = document.createElement('button'); b.type = 'button'; b.className = 'tgacc-ch';
@@ -3248,6 +3248,17 @@
       });
     }
 
+    // קישור הזמנה (t.me/+...) → כניסה לערוץ; אחרת → חיפוש
+    async function tgaGo(txt) {
+      if (/t\.me\/\+|^\+|joinchat/i.test(txt)) {
+        const box = $('tgaRes'); box.innerHTML = '<div class="muted">⏳ נכנס לערוץ הפרטי...</div>';
+        try { const ch = await tgwCall({ t: 'join', invite: txt }, t => box.innerHTML = '<div class="muted">' + t + '</div>');
+              box.innerHTML = ''; await api({ action: 'tgaSaved', add: ch }).catch(() => {}); tgaOpen(ch); }
+        catch (e) { box.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
+        return;
+      }
+      tgaSearch(txt);
+    }
     // 🔎 חיפוש ערוצים בכל טלגרם – אפשר לפתוח מיד, או להוסיף לרשימה הקבועה
     async function tgaSearch(q) {
       const box = $('tgaRes'); box.innerHTML = '<div class="muted">⏳ מחפש...</div>';
