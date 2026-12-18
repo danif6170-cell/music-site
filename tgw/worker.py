@@ -59,6 +59,20 @@ def channels():
     return out
 
 
+def search(q):
+    """🔎 חיפוש ערוצים בטלגרם (כמו בחיפוש של האפליקציה) – רק ערוצים."""
+    from telethon.tl.functions.contacts import SearchRequest
+    r = client(SearchRequest(q=q[:64], limit=40))
+    out = []
+    for e in r.chats:
+        if not getattr(e, "broadcast", False):
+            continue
+        ENT[e.id] = e
+        out.append({"id": e.id, "title": getattr(e, "title", ""), "u": getattr(e, "username", "") or "",
+                    "members": getattr(e, "participants_count", None) or 0})
+    return out
+
+
 def ent(cid):
     cid = int(cid)
     if cid not in ENT:
@@ -101,7 +115,7 @@ while True:
         last = time.time()
         try:
             t = q.get("t")
-            data = channels() if t == "dialogs" else hist(q["peer"], q.get("before")) if t == "hist" else photo(q["peer"], q["mid"]) if t == "photo" else {"error": "?"}
+            data = channels() if t == "dialogs" else search(q.get("q") or "") if t == "search" else hist(q["peer"], q.get("before")) if t == "hist" else photo(q["peer"], q["mid"]) if t == "photo" else {"error": "?"}
         except Exception as e:
             data = {"error": "שגיאה בטלגרם: " + type(e).__name__}
         api({"action": "tgwResult", "rid": q["rid"], "data": json.dumps(data, ensure_ascii=False)})

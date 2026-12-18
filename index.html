@@ -3200,7 +3200,9 @@
       const feed = $('tgFeed'); feed.innerHTML = '<div class="muted">⏳ טוען את הערוצים מהחשבון...</div>';
       try {
         const r = await tgwCall({ t: 'dialogs' }, t => feed.innerHTML = '<div class="muted">' + t + '</div>');
-        feed.innerHTML = '<div class="help">📱 ' + r.list.length + ' ערוצים בחשבון (רק ערוצים – לא שיחות וקבוצות)</div>';
+        feed.innerHTML = '<input class="pin" id="tgaQ" placeholder="🔎 חיפוש ערוצים בכל טלגרם (ואז Enter)"><div id="tgaRes"></div>' +
+                         '<div class="help">📱 ' + r.list.length + ' ערוצים בחשבון (רק ערוצים – לא שיחות וקבוצות)</div>';
+        $('tgaQ').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) tgaSearch(e.target.value.trim()); };
         r.list.forEach(ch => {
           const b = document.createElement('button'); b.type = 'button'; b.className = 'tgacc-ch';
           b.innerHTML = '<b>' + esc(ch.title || ch.u) + '</b>' + (ch.unread ? ' <span class="badge">' + ch.unread + '</span>' : '') + (ch.u ? '<small class="muted"> @' + esc(ch.u) + '</small>' : ' <small class="muted">🔒 פרטי</small>');
@@ -3209,6 +3211,29 @@
         });
       } catch (e) { feed.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
     };
+    // 🔎 חיפוש ערוצים בכל טלגרם – אפשר לפתוח מיד, או להוסיף לרשימה הקבועה
+    async function tgaSearch(q) {
+      const box = $('tgaRes'); box.innerHTML = '<div class="muted">⏳ מחפש...</div>';
+      try {
+        const r = await tgwCall({ t: 'search', q }, t => box.innerHTML = '<div class="muted">' + t + '</div>');
+        if (!r.list.length) { box.innerHTML = '<div class="muted">לא נמצאו ערוצים</div>'; return; }
+        box.innerHTML = '<div class="help">🔎 ' + r.list.length + ' ערוצים נמצאו:</div>';
+        r.list.forEach(ch => {
+          const row = document.createElement('div'); row.className = 'tgfile';
+          row.innerHTML = '<span><b>' + esc(ch.title) + '</b>' + (ch.u ? ' <small class="muted">@' + esc(ch.u) + '</small>' : '') +
+            (ch.members ? ' <small class="muted">· ' + Number(ch.members).toLocaleString('he-IL') + ' מנויים</small>' : '') + '</span>' +
+            '<span style="display:flex;gap:6px"><button type="button" class="op">👁️ פתח</button>' + (ch.u ? '<button type="button" class="ad">➕ לרשימה</button>' : '') + '</span>';
+          row.querySelector('.op').onclick = () => tgaOpen(ch);
+          const ad = row.querySelector('.ad');
+          if (ad) ad.onclick = async () => {
+            ad.disabled = true;
+            try { const rr = await tgEdit({ action: 'tgAdd', name: '@' + ch.u }); if (rr.list) TG.list = rr.list; ad.textContent = '✅ נוסף'; }
+            catch (e) { ad.disabled = false; alert(e.message); }
+          };
+          box.appendChild(row);
+        });
+      } catch (e) { box.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
+    }
     async function tgaOpen(ch, more) {
       const feed = $('tgFeed');
       if (!more) { TGA.cur = ch; TGA.oldest = 0; feed.innerHTML = '<button type="button" class="pbtn" id="tgaBack">→ חזרה לרשימת הערוצים</button><h3>' + esc(ch.title || ch.u) + '</h3><div class="muted" id="tgaWait">⏳ טוען הודעות...</div>';
