@@ -74,6 +74,10 @@ def search(q):
 
 
 def ent(cid):
+    if str(cid).startswith("@"):   # ערוץ ציבורי שלא נמצא בחשבון – לפי השם שלו
+        e = client.get_entity(str(cid)[1:])
+        ENT[e.id] = e
+        return e
     cid = int(cid)
     if cid not in ENT:
         channels()

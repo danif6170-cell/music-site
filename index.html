@@ -3203,6 +3203,7 @@
         feed.innerHTML = '<input class="pin" id="tgaQ" placeholder="🔎 חיפוש ערוצים וקבוצות בכל טלגרם (ואז Enter)"><div id="tgaRes"></div>' +
                          '<div class="help">📱 ' + r.list.length + ' ערוצים וקבוצות בחשבון</div>';
         $('tgaQ').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) tgaSearch(e.target.value.trim()); };
+        const sv = document.createElement('div'); sv.id = 'tgaSaved'; $('tgaRes').after(sv); tgaSavedDraw();
         r.list.forEach(ch => {
           const b = document.createElement('button'); b.type = 'button'; b.className = 'tgacc-ch';
           b.innerHTML = (ch.kind === 'group' ? '👥 ' : '📢 ') + '<b>' + esc(ch.title || ch.u) + '</b>' + (ch.unread ? ' <span class="badge">' + ch.unread + '</span>' : '') + (ch.u ? '<small class="muted"> @' + esc(ch.u) + '</small>' : ' <small class="muted">🔒 פרטי</small>');
@@ -3211,6 +3212,21 @@
         });
       } catch (e) { feed.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
     };
+    // ⭐ ערוצים שמורים (לא צריך שיהיו בחשבון של החבר)
+    async function tgaSavedDraw(list) {
+      const box = $('tgaSaved'); if (!box) return;
+      if (!list) { try { list = (await api({ action: 'tgaSaved' })).list; } catch (e) { return; } }
+      box.innerHTML = list.length ? '<div class="help">⭐ השמורים שלך:</div>' : '';
+      list.forEach(ch => {
+        const b = document.createElement('div'); b.className = 'tgfile';
+        b.innerHTML = '<span>' + (ch.kind === 'group' ? '👥 ' : '📢 ') + '<b>' + esc(ch.title || ch.u) + '</b> <small class="muted">@' + esc(ch.u) + '</small></span>' +
+          '<span style="display:flex;gap:6px"><button type="button" class="op">👁️ פתח</button><button type="button" class="rm" title="הסר מהשמורים">✕</button></span>';
+        b.querySelector('.op').onclick = () => tgaOpen(ch);
+        b.querySelector('.rm').onclick = async () => { const r = await api({ action: 'tgaSaved', remove: ch.u }); tgaSavedDraw(r.list); };
+        box.appendChild(b);
+      });
+    }
+
     // 🔎 חיפוש ערוצים בכל טלגרם – אפשר לפתוח מיד, או להוסיף לרשימה הקבועה
     async function tgaSearch(q) {
       const box = $('tgaRes'); box.innerHTML = '<div class="muted">⏳ מחפש...</div>';
@@ -3222,8 +3238,10 @@
           const row = document.createElement('div'); row.className = 'tgfile';
           row.innerHTML = '<span>' + (ch.kind === 'group' ? '👥 ' : '📢 ') + '<b>' + esc(ch.title) + '</b>' + (ch.u ? ' <small class="muted">@' + esc(ch.u) + '</small>' : '') +
             (ch.members ? ' <small class="muted">· ' + Number(ch.members).toLocaleString('he-IL') + ' מנויים</small>' : '') + '</span>' +
-            '<span style="display:flex;gap:6px"><button type="button" class="op">👁️ פתח</button>' + (ch.u ? '<button type="button" class="ad">➕ לרשימה</button>' : '') + '</span>';
+            '<span style="display:flex;gap:6px"><button type="button" class="op">👁️ פתח</button>' + (ch.u ? '<button type="button" class="sv">⭐ שמור</button><button type="button" class="ad">➕ לרשימה</button>' : '') + '</span>';
           row.querySelector('.op').onclick = () => tgaOpen(ch);
+          const svb = row.querySelector('.sv');
+          if (svb) svb.onclick = async () => { svb.disabled = true; try { const r = await api({ action: 'tgaSaved', add: ch }); svb.textContent = '✅ נשמר'; tgaSavedDraw(r.list); } catch (e) { svb.disabled = false; alert(e.message); } };
           const ad = row.querySelector('.ad');
           if (ad) ad.onclick = async () => {
             ad.disabled = true;
@@ -3239,7 +3257,7 @@
       if (!more) { TGA.cur = ch; TGA.oldest = 0; feed.innerHTML = '<button type="button" class="pbtn" id="tgaBack">→ חזרה לרשימת הערוצים</button><h3>' + esc(ch.title || ch.u) + '</h3><div class="muted" id="tgaWait">⏳ טוען הודעות...</div>';
                    $('tgaBack').onclick = () => $('tgAcc').click(); }
       let r;
-      try { r = await tgwCall({ t: 'hist', peer: ch.id, before: TGA.oldest }, t => { const w = $('tgaWait'); if (w) w.textContent = t; }); }
+      try { r = await tgwCall({ t: 'hist', peer: ch.u ? '@' + ch.u : ch.id, before: TGA.oldest }, t => { const w = $('tgaWait'); if (w) w.textContent = t; }); }
       catch (e) { const w = $('tgaWait'); if (w) w.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; return; }
       const w = $('tgaWait'); if (w) w.remove();
       const old = feed.querySelector('.tgmore'); if (old) old.remove();
@@ -3253,7 +3271,7 @@
           b.onclick = async () => {
             b.disabled = true; b.textContent = '⏳ בודק את התמונה...';
             try {
-              const im = await tgwCall({ t: 'photo', peer: ch.id, mid: p.id });
+              const im = await tgwCall({ t: 'photo', peer: ch.u ? '@' + ch.u : ch.id, mid: p.id });
               if (im.blocked) { b.outerHTML = '<div class="tm">🚫 תמונה עם נשים – לא מוצג</div>'; return; }
               const img = document.createElement('img'); img.src = URL.createObjectURL(new Blob([unX(im.x)], { type: im.type || 'image/jpeg' }));
               b.replaceWith(img);
