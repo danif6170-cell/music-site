@@ -2545,6 +2545,41 @@
       const parts = [];
       let start = r.data ? null : 0, got = 0, size = r.size || 0;
       if (r.data) { parts.push(b64bytes(r.data)); }
+
+      // 📦 קובץ ענק (קאלי וכו') – מזרימים ישירות לדיסק בלי להיטען לזיכרון. רק כרום במחשב.
+      const HUGE = 1500 * 1024 * 1024;
+      if (size > HUGE) {
+        if (!window.showSaveFilePicker) {
+          el.innerHTML = '<span class="err">📦 קובץ של ' + (size / 1073741824).toFixed(1) + ' ג\'יגה – גדול מכדי לרדת בדפדפן של טלפון. פִתח את האתר ב<b>כרום על מחשב</b> ותוכל להוריד אותו ישירות לדיסק.</span>';
+          api({ action: 'release', id: jobId }).catch(() => {});
+          return;
+        }
+        const nameH = (r.fileName || (String(r.title || 'media').replace(/[\\/:*?"<>|]/g, '') + '.' + (r.ext || 'bin')));
+        let handle;
+        try { handle = await window.showSaveFilePicker({ suggestedName: nameH }); }
+        catch (e) { el.innerHTML = '<span class="muted">ההורדה בוטלה</span>'; api({ action: 'release', id: jobId }).catch(() => {}); return; }
+        const ws = await handle.createWritable();
+        try {
+          let st = 0;
+          while (st !== null) {
+            const c = await api({ action: 'chunk', id: jobId, start: st });
+            const bytes = b64bytes(c.data);
+            await ws.write(bytes);
+            got += bytes.length; size = c.size || size;
+            const p = size ? Math.round(got / size * 100) : 100;
+            pct.textContent = p + '%'; bar.style.width = p + '%';
+            st = c.next;
+          }
+          await ws.close();
+        } catch (e) { try { await ws.abort(); } catch (_) {} el.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; api({ action: 'release', id: jobId }).catch(() => {}); return; }
+        api({ action: 'release', id: jobId }).catch(() => {});
+        el.innerHTML = '<div class="result"><div class="rtitle">📦 ' + esc(r.title) + '</div>' +
+          (secs ? '<span class="done-time">✓ הושלם תוך ' + fmt(secs) + '</span>' : '') +
+          '<div class="filecard"><span class="zi">✅</span><div>' + esc(nameH) + ' (' + (size / 1073741824).toFixed(2) + ' GB)<br>' +
+          '<span class="muted">נשמר למחשב. קובץ גדול מערוץ/אתר – כדאי לסרוק לפני שפותחים</span></div></div></div>';
+        chat.scrollTop = chat.scrollHeight;
+        return;
+      }
       try {
         if (start !== null && size) {
           // קובץ גדול (אלבום / וידאו): 3 חלקים במקביל – פי 3 יותר מהר
