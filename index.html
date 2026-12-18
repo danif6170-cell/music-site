@@ -762,6 +762,7 @@
     <h2>✈️ ערוצי טלגרם <button class="icon-btn" id="tgRefresh" type="button" title="רענון">🔄</button><button class="icon-btn" id="closeTg" type="button">✕</button></h2>
     <div class="help">ערוצים ציבוריים לקריאה בלבד – בלי חשבון טלגרם ובלי אפליקציה.</div>
     <input class="pin" id="tgAdd" placeholder="🔎 חיפוש ערוץ / קישור t.me / ‎@name (ואז Enter)">
+    <div class="switch" id="tgaImgSw" hidden><span>🖼️ לסנן תמונות בחשבון המחובר</span><input type="checkbox" id="tgaImgF"></div>
     <button type="button" class="pbtn" id="tgAcc" hidden>📱 הערוצים מהחשבון המחובר (כמו טלגרם רגיל)</button>
     <div class="tgchips" id="tgChips"></div>
     <div class="switch"><span>📧 לשלוח לי למייל כל שעה את ההודעות החדשות</span><input type="checkbox" id="tgMail"></div>
@@ -3168,8 +3169,8 @@
     $('openTg').onclick = async () => {
       openTgP(true);
       if (ME && ME.role === 'admin') api({ action: 'tgLoginState' }).then(st => {   // 📱 יש חשבון מחובר – כפתור הערוצים שלו (ומדליקים מראש את שרת הטלגרם)
-        $('tgAcc').hidden = !st.connected;
-        if (st.connected) api({ action: 'tgwAsk', t: 'dialogs' }).catch(() => {});
+        $('tgAcc').hidden = !st.connected; $('tgaImgSw').hidden = !st.connected;
+        if (st.connected) { api({ action: 'tgwAsk', t: 'dialogs' }).catch(() => {}); api({ action: 'tgaCfg' }).then(c => { $('tgaImgF').checked = !!c.imgFilter; }).catch(() => {}); }
       }).catch(() => {});
       try {
         const r = await api({ action: 'tgList' }); TG.list = r.list; $('tgMail').checked = !!r.mail;
@@ -3198,6 +3199,7 @@
       }
       throw new Error('שרת הטלגרם לא עלה – נסה שוב בעוד דקה');
     }
+    $('tgaImgF').onchange = e => api({ action: 'tgaCfg', imgFilter: e.target.checked }).then(() => toast(e.target.checked ? '🖼️ סינון תמונות פעיל' : '🖼️ בלי סינון תמונות')).catch(er => alert(er.message));
     $('tgAcc').onclick = () => tgaShow();
     async function tgaShow() {
       TGA.on = true; TG.cur = null; $('tgChips').querySelectorAll('button').forEach(b => b.classList.remove('on'));
