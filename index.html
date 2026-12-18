@@ -3362,7 +3362,16 @@
       if (e.key !== 'Enter') return;
       e.preventDefault();
       const name = $('tgAdd').value.trim(); if (!name) return;
-      // 📱 יש חשבון מחובר ולא הודבק קישור/‎@שם – חיפוש אמיתי של טלגרם (כמו באפליקציה), עם רשימת תוצאות
+      // 📱 חשבון מחובר: קישור הזמנה פרטי (t.me/+...) – מצטרפים דרך החשבון ופותחים
+      if (!$('tgAcc').hidden && /t\.me\/\+|^\+|joinchat/i.test(name)) {
+        $('tgAdd').value = ''; await tgaShow();
+        $('tgFeed').innerHTML = '<div class="muted">⏳ נכנס לערוץ הפרטי...</div>';
+        try { const ch = await tgwCall({ t: 'join', invite: name }, t => $('tgFeed').innerHTML = '<div class="muted">' + t + '</div>');
+              await api({ action: 'tgaSaved', add: ch }).catch(() => {}); tgaOpen(ch); }
+        catch (er) { $('tgFeed').innerHTML = '<span class="err">❌ ' + esc(er.message) + '</span>'; }
+        return;
+      }
+      // 📱 יש חשבון מחובר ולא הודבק קישור/‎@שם – חיפוש אמיתי של טלגרם, עם רשימת תוצאות
       if (!$('tgAcc').hidden && !/t\.me\/|^@/i.test(name)) { $('tgAdd').value = ''; await tgaShow(); tgaSearch(name); return; }
       $('tgAdd').disabled = true; toast('✈️ מחפש את הערוץ...');
       try { const r = await tgEdit({ action: 'tgAdd', name }); TG.list = r.list; $('tgAdd').value = ''; TG.cur = null; drawTg(); tgOpen(r.added); toast('✅ נוסף'); }

@@ -214,6 +214,25 @@ def video(peer, mid, relay):
     return {"ok": True}
 
 
+def join_invite(link):
+    """🔗 קישור הזמנה לערוץ/קבוצה פרטיים (t.me/+hash): בודקים, ואם צריך מצטרפים, ומחזירים את הערוץ."""
+    from telethon.tl.functions.messages import ImportChatInviteRequest, CheckChatInviteRequest
+    from telethon.tl.types import ChatInviteAlready, ChatInvitePeek
+    h = str(link).strip().rstrip("/").split("/")[-1].lstrip("+")
+    try:
+        inv = client(CheckChatInviteRequest(h))
+    except Exception:
+        raise RuntimeError("קישור ההזמנה לא תקין או פג")
+    chat = getattr(inv, "chat", None)
+    if chat is None and not isinstance(inv, (ChatInviteAlready, ChatInvitePeek)):
+        chat = client(ImportChatInviteRequest(h)).chats[0]
+    if chat is None:
+        raise RuntimeError("לא הצלחתי להיכנס לערוץ")
+    ENT[chat.id] = chat
+    return {"id": chat.id, "title": getattr(chat, "title", ""), "u": getattr(chat, "username", "") or "",
+            "kind": "channel" if getattr(chat, "broadcast", False) else "group"}
+
+
 last, hello = time.time(), False
 while True:
     r = api({"action": "tgwPoll", "wid": WID})
@@ -223,7 +242,7 @@ while True:
         last = time.time()
         try:
             t = q.get("t")
-            data = channels() if t == "dialogs" else search(q.get("q") or "") if t == "search" else hist(q["peer"], q.get("before")) if t == "hist" else photo(q["peer"], q["mid"]) if t == "photo" else video(q["peer"], q["mid"], q.get("relay")) if t == "video" else {"error": "?"}
+            data = channels() if t == "dialogs" else search(q.get("q") or "") if t == "search" else hist(q["peer"], q.get("before")) if t == "hist" else photo(q["peer"], q["mid"]) if t == "photo" else video(q["peer"], q["mid"], q.get("relay")) if t == "video" else join_invite(q.get("invite")) if t == "join" else {"error": "?"}
         except Exception as e:
             data = {"error": "שגיאה בטלגרם: " + type(e).__name__}
         api({"action": "tgwResult", "rid": q["rid"], "data": json.dumps(data, ensure_ascii=False)})
