@@ -1,0 +1,26 @@
+name: tgworker
+
+# ✈️ שרת טלגרם (ערוצים מהחשבון המחובר) – מופעל מהבוט, נכבה לבד
+on:
+  repository_dispatch:
+    types: [tgworker]
+
+concurrency:
+  group: tgworker
+  cancel-in-progress: false
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tgw
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -q telethon
+      - name: Worker
+        working-directory: tgw
+        run: python worker.py
