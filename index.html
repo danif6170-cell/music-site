@@ -758,7 +758,7 @@
   <aside class="panel" id="tgp">
     <h2>✈️ ערוצי טלגרם <button class="icon-btn" id="tgRefresh" type="button" title="רענון">🔄</button><button class="icon-btn" id="closeTg" type="button">✕</button></h2>
     <div class="help">ערוצים ציבוריים לקריאה בלבד – בלי חשבון טלגרם ובלי אפליקציה.</div>
-    <input class="pin" id="tgAdd" placeholder="➕ שם ערוץ / קישור t.me / ‎@name (ואז Enter)">
+    <input class="pin" id="tgAdd" placeholder="🔎 חיפוש ערוץ / קישור t.me / ‎@name (ואז Enter)">
     <button type="button" class="pbtn" id="tgAcc" hidden>📱 הערוצים מהחשבון המחובר (כמו טלגרם רגיל)</button>
     <div class="tgchips" id="tgChips"></div>
     <div class="switch"><span>📧 לשלוח לי למייל כל שעה את ההודעות החדשות</span><input type="checkbox" id="tgMail"></div>
@@ -3195,7 +3195,8 @@
       }
       throw new Error('שרת הטלגרם לא עלה – נסה שוב בעוד דקה');
     }
-    $('tgAcc').onclick = async () => {
+    $('tgAcc').onclick = () => tgaShow();
+    async function tgaShow() {
       TGA.on = true; TG.cur = null; $('tgChips').querySelectorAll('button').forEach(b => b.classList.remove('on'));
       const feed = $('tgFeed'); feed.innerHTML = '<div class="muted">⏳ טוען את הערוצים מהחשבון...</div>';
       try {
@@ -3211,7 +3212,7 @@
           feed.appendChild(b);
         });
       } catch (e) { feed.innerHTML = '<span class="err">❌ ' + esc(e.message) + '</span>'; }
-    };
+    }
     // ⭐ ערוצים שמורים (לא צריך שיהיו בחשבון של החבר)
     async function tgaSavedDraw(list) {
       const box = $('tgaSaved'); if (!box) return;
@@ -3336,6 +3337,8 @@
       if (e.key !== 'Enter') return;
       e.preventDefault();
       const name = $('tgAdd').value.trim(); if (!name) return;
+      // 📱 יש חשבון מחובר ולא הודבק קישור/‎@שם – חיפוש אמיתי של טלגרם (כמו באפליקציה), עם רשימת תוצאות
+      if (!$('tgAcc').hidden && !/t\.me\/|^@/i.test(name)) { $('tgAdd').value = ''; await tgaShow(); tgaSearch(name); return; }
       $('tgAdd').disabled = true; toast('✈️ מחפש את הערוץ...');
       try { const r = await tgEdit({ action: 'tgAdd', name }); TG.list = r.list; $('tgAdd').value = ''; TG.cur = null; drawTg(); tgOpen(r.added); toast('✅ נוסף'); }
       catch (er) { alert(er.message); }
