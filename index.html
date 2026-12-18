@@ -759,6 +759,7 @@
     <h2>✈️ ערוצי טלגרם <button class="icon-btn" id="tgRefresh" type="button" title="רענון">🔄</button><button class="icon-btn" id="closeTg" type="button">✕</button></h2>
     <div class="help">ערוצים ציבוריים לקריאה בלבד – בלי חשבון טלגרם ובלי אפליקציה.</div>
     <input class="pin" id="tgAdd" placeholder="🔎 חיפוש ערוץ / קישור t.me / ‎@name (ואז Enter)">
+    <div class="switch" id="tgaImgSw" hidden><span>🖼️ להציג תמונות מהחשבון המחובר בלי סינון</span><input type="checkbox" id="tgaNoImg"></div>
     <button type="button" class="pbtn" id="tgAcc" hidden>📱 הערוצים מהחשבון המחובר (כמו טלגרם רגיל)</button>
     <div class="tgchips" id="tgChips"></div>
     <div class="switch"><span>📧 לשלוח לי למייל כל שעה את ההודעות החדשות</span><input type="checkbox" id="tgMail"></div>
@@ -3165,7 +3166,8 @@
     $('openTg').onclick = async () => {
       openTgP(true);
       if (ME && ME.role === 'admin') api({ action: 'tgLoginState' }).then(st => {   // 📱 יש חשבון מחובר – כפתור הערוצים שלו (ומדליקים מראש את שרת הטלגרם)
-        $('tgAcc').hidden = !st.connected;
+        $('tgAcc').hidden = !st.connected; $('tgaImgSw').hidden = !st.connected;
+        if (st.connected) api({ action: 'tgaCfg' }).then(c => { $('tgaNoImg').checked = !!c.noImgFilter; }).catch(() => {});
         if (st.connected) api({ action: 'tgwAsk', t: 'dialogs' }).catch(() => {});
       }).catch(() => {});
       try {
@@ -3196,6 +3198,7 @@
       throw new Error('שרת הטלגרם לא עלה – נסה שוב בעוד דקה');
     }
     $('tgAcc').onclick = () => tgaShow();
+    $('tgaNoImg').onchange = e => api({ action: 'tgaCfg', noImgFilter: e.target.checked }).then(() => toast(e.target.checked ? '🖼️ תמונות בלי סינון' : '🖼️ סינון תמונות פעיל')).catch(er => alert(er.message));
     async function tgaShow() {
       TGA.on = true; TG.cur = null; $('tgChips').querySelectorAll('button').forEach(b => b.classList.remove('on'));
       const feed = $('tgFeed'); feed.innerHTML = '<div class="muted">⏳ טוען את הערוצים מהחשבון...</div>';
