@@ -3200,12 +3200,12 @@
       const feed = $('tgFeed'); feed.innerHTML = '<div class="muted">⏳ טוען את הערוצים מהחשבון...</div>';
       try {
         const r = await tgwCall({ t: 'dialogs' }, t => feed.innerHTML = '<div class="muted">' + t + '</div>');
-        feed.innerHTML = '<input class="pin" id="tgaQ" placeholder="🔎 חיפוש ערוצים בכל טלגרם (ואז Enter)"><div id="tgaRes"></div>' +
-                         '<div class="help">📱 ' + r.list.length + ' ערוצים בחשבון (רק ערוצים – לא שיחות וקבוצות)</div>';
+        feed.innerHTML = '<input class="pin" id="tgaQ" placeholder="🔎 חיפוש ערוצים וקבוצות בכל טלגרם (ואז Enter)"><div id="tgaRes"></div>' +
+                         '<div class="help">📱 ' + r.list.length + ' ערוצים וקבוצות בחשבון</div>';
         $('tgaQ').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) tgaSearch(e.target.value.trim()); };
         r.list.forEach(ch => {
           const b = document.createElement('button'); b.type = 'button'; b.className = 'tgacc-ch';
-          b.innerHTML = '<b>' + esc(ch.title || ch.u) + '</b>' + (ch.unread ? ' <span class="badge">' + ch.unread + '</span>' : '') + (ch.u ? '<small class="muted"> @' + esc(ch.u) + '</small>' : ' <small class="muted">🔒 פרטי</small>');
+          b.innerHTML = (ch.kind === 'group' ? '👥 ' : '📢 ') + '<b>' + esc(ch.title || ch.u) + '</b>' + (ch.unread ? ' <span class="badge">' + ch.unread + '</span>' : '') + (ch.u ? '<small class="muted"> @' + esc(ch.u) + '</small>' : ' <small class="muted">🔒 פרטי</small>');
           b.onclick = () => tgaOpen(ch);
           feed.appendChild(b);
         });
@@ -3217,10 +3217,10 @@
       try {
         const r = await tgwCall({ t: 'search', q }, t => box.innerHTML = '<div class="muted">' + t + '</div>');
         if (!r.list.length) { box.innerHTML = '<div class="muted">לא נמצאו ערוצים</div>'; return; }
-        box.innerHTML = '<div class="help">🔎 ' + r.list.length + ' ערוצים נמצאו:</div>';
+        box.innerHTML = '<div class="help">🔎 נמצאו ' + r.list.length + ' (📢 ערוץ · 👥 קבוצה):</div>';
         r.list.forEach(ch => {
           const row = document.createElement('div'); row.className = 'tgfile';
-          row.innerHTML = '<span><b>' + esc(ch.title) + '</b>' + (ch.u ? ' <small class="muted">@' + esc(ch.u) + '</small>' : '') +
+          row.innerHTML = '<span>' + (ch.kind === 'group' ? '👥 ' : '📢 ') + '<b>' + esc(ch.title) + '</b>' + (ch.u ? ' <small class="muted">@' + esc(ch.u) + '</small>' : '') +
             (ch.members ? ' <small class="muted">· ' + Number(ch.members).toLocaleString('he-IL') + ' מנויים</small>' : '') + '</span>' +
             '<span style="display:flex;gap:6px"><button type="button" class="op">👁️ פתח</button>' + (ch.u ? '<button type="button" class="ad">➕ לרשימה</button>' : '') + '</span>';
           row.querySelector('.op').onclick = () => tgaOpen(ch);
@@ -3247,7 +3247,7 @@
         TGA.oldest = TGA.oldest ? Math.min(TGA.oldest, p.id) : p.id;
         const d = document.createElement('div'); d.className = 'tgpost';
         d.innerHTML = '<div class="tm">' + (p.date ? new Date(p.date).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') +
-          (p.fwd ? ' · הועבר מ: ' + esc(p.fwd) : '') + (p.video ? ' · 🎬 סרטון' : '') + '</div>' + esc(p.text || (p.photo || p.doc ? '' : '(הודעה בלי טקסט)'));
+          (p.from ? ' · 👤 ' + esc(p.from) : '') + (p.fwd ? ' · הועבר מ: ' + esc(p.fwd) : '') + (p.video ? ' · 🎬 סרטון' : '') + '</div>' + esc(p.text || (p.photo || p.doc ? '' : '(הודעה בלי טקסט)'));
         if (p.photo || p.video) {
           const b = document.createElement('button'); b.type = 'button'; b.textContent = p.video ? '🖼️ הצג תמונת פתיחה' : '🖼️ הצג תמונה';
           b.onclick = async () => {

@@ -51,10 +51,11 @@ def channels():
     out = []
     for d in client.get_dialogs(limit=300):
         e = d.entity
-        if not getattr(e, "broadcast", False):      # רק ערוצים (לא קבוצות, לא שיחות פרטיות)
+        if not (d.is_channel or d.is_group):         # ערוצים וקבוצות (לא שיחות פרטיות אחד-על-אחד)
             continue
         ENT[e.id] = e
         out.append({"id": e.id, "title": d.name or "", "u": getattr(e, "username", "") or "", "unread": d.unread_count or 0,
+                    "kind": "channel" if getattr(e, "broadcast", False) else "group",
                     "last": d.date.isoformat() if d.date else ""})
     return out
 
@@ -64,11 +65,10 @@ def search(q):
     from telethon.tl.functions.contacts import SearchRequest
     r = client(SearchRequest(q=q[:64], limit=40))
     out = []
-    for e in r.chats:
-        if not getattr(e, "broadcast", False):
-            continue
+    for e in r.chats:                                 # ערוצים וקבוצות ציבוריות
         ENT[e.id] = e
         out.append({"id": e.id, "title": getattr(e, "title", ""), "u": getattr(e, "username", "") or "",
+                    "kind": "channel" if getattr(e, "broadcast", False) else "group",
                     "members": getattr(e, "participants_count", None) or 0})
     return out
 
@@ -77,7 +77,13 @@ def ent(cid):
     cid = int(cid)
     if cid not in ENT:
         channels()
-    return ENT.get(cid) or client.get_entity(PeerChannel(cid))
+    if cid in ENT:
+        return ENT[cid]
+    try:
+        return client.get_entity(PeerChannel(cid))
+    except Exception:
+        from telethon.tl.types import PeerChat
+        return client.get_entity(PeerChat(cid))
 
 
 def hist(cid, before):
@@ -90,6 +96,7 @@ def hist(cid, before):
             doc = {"name": m.file.name or ("קובץ" + (m.file.ext or "")), "size": "%.1f MB" % ((m.file.size or 0) / 1e6)}
         out.append({"id": m.id, "date": m.date.isoformat() if m.date else "", "text": m.message or "",
                     "photo": bool(m.photo), "video": bool(m.video), "doc": doc,
+                    "from": (lambda u: ((getattr(u, "first_name", "") or "") + " " + (getattr(u, "last_name", "") or "")).strip() or getattr(u, "title", "") or "")(m.sender) if m.sender and not getattr(e, "broadcast", False) else "",
                     "fwd": (getattr(getattr(m, "forward", None), "from_name", "") or "") if m.forward else ""})
     return {"title": getattr(e, "title", ""), "posts": out}
 
