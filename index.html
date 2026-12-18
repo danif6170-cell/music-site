@@ -3224,6 +3224,7 @@
       for (let i = 0; i < 60; i++) {
         const r = await api(Object.assign({ action: 'tgwAsk' }, body));
         if (r.error) throw new Error(r.error);
+        if (r.busy) { status && status('📥 הורדת קובץ מתבצעת כרגע – התצוגה תחזור מיד כשתסתיים'); await new Promise(res => setTimeout(res, 4000)); continue; }
         if (r.warming) { status && status('⏳ מתחבר לטלגרם... (בפעם הראשונה כחצי דקה)'); await new Promise(res => setTimeout(res, 4000)); continue; }
         for (let k = 0; k < 40; k++) {
           await new Promise(res => setTimeout(res, k < 5 ? 500 : 1000));
