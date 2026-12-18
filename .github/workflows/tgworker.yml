@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install -q telethon
+      - run: pip install -q telethon cryptg
+      - name: ffmpeg
+        run: sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y ffmpeg >/dev/null
       - name: Worker
         working-directory: tgw
         run: python worker.py

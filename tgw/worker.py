@@ -165,6 +165,55 @@ def photo(cid, mid):
     return {"b64": base64.b64encode(b).decode()}
 
 
+XOR = bytes(b ^ 0x5A for b in range(256))
+VIDS = []
+
+
+def video(peer, mid, relay):
+    """🎬 צפייה ישירה: מורידים את הסרטון מטלגרם, וממירים לקטעים קצרים בקצב צפייה – נשלחים לנגן השידור באתר."""
+    import subprocess, tempfile, threading, glob
+    m = client.get_messages(ent(peer), ids=int(mid))
+    if not m or not (m.video or m.document):
+        api({"action": "relayEnd", "rid": relay, "error": "אין סרטון בהודעה"}); return {"error": "אין סרטון"}
+    d = tempfile.mkdtemp(prefix="tv-")
+    src = client.download_media(m, file=os.path.join(d, "src"))   # מהיר (רשת של גיטהאב)
+    if not src:
+        api({"action": "relayEnd", "rid": relay, "error": "ההורדה נכשלה"}); return {"error": "ההורדה נכשלה"}
+    ff = subprocess.Popen(["ffmpeg", "-loglevel", "quiet", "-y", "-readrate", "1", "-readrate_initial_burst", "8", "-i", src,
+                           "-vf", "scale=-2:'min(480,ih)'", "-c:v", "libx264", "-preset", "veryfast", "-g", "48",
+                           "-force_key_frames", "expr:gte(t,n_forced*2)", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-ac", "2",
+                           "-f", "hls", "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_filename", os.path.join(d, "s%05d.ts"),
+                           os.path.join(d, "v.m3u8")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def sender():
+        sent, n, dur = set(), 0, 2.0
+        while True:
+            done = ff.poll() is not None
+            try:
+                lines = open(os.path.join(d, "v.m3u8")).read().splitlines()
+            except OSError:
+                lines = []
+            for line in lines:
+                if line.startswith("#EXTINF:"):
+                    try:
+                        dur = float(line[8:].split(",")[0])
+                    except ValueError:
+                        pass
+                elif line.endswith(".ts") and line not in sent:
+                    sent.add(line)
+                    data = open(os.path.join(d, line), "rb").read().translate(XOR)
+                    r = api({"action": "relaySeg", "rid": relay, "n": n, "dur": round(dur, 2), "x": base64.b64encode(data).decode()})
+                    n += 1
+                    if r.get("stop"):
+                        ff.kill(); return
+            if done:
+                api({"action": "relayEnd", "rid": relay, "error": "ended" if n else "לא הצלחתי לנגן את הסרטון"})
+                return
+            time.sleep(1)
+    t = threading.Thread(target=sender, daemon=True); t.start(); VIDS.append(t)
+    return {"ok": True}
+
+
 last, hello = time.time(), False
 while True:
     r = api({"action": "tgwPoll", "wid": WID})
@@ -174,10 +223,13 @@ while True:
         last = time.time()
         try:
             t = q.get("t")
-            data = channels() if t == "dialogs" else search(q.get("q") or "") if t == "search" else hist(q["peer"], q.get("before")) if t == "hist" else photo(q["peer"], q["mid"]) if t == "photo" else {"error": "?"}
+            data = channels() if t == "dialogs" else search(q.get("q") or "") if t == "search" else hist(q["peer"], q.get("before")) if t == "hist" else photo(q["peer"], q["mid"]) if t == "photo" else video(q["peer"], q["mid"], q.get("relay")) if t == "video" else {"error": "?"}
         except Exception as e:
             data = {"error": "שגיאה בטלגרם: " + type(e).__name__}
         api({"action": "tgwResult", "rid": q["rid"], "data": json.dumps(data, ensure_ascii=False)})
+    VIDS[:] = [v for v in VIDS if v.is_alive()]
+    if VIDS:
+        last = time.time()   # סרטון בשידור – לא נכבים
     if time.time() - last > IDLE or time.time() - T0 > MAXRUN:
         log("bye")
         break
