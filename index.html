@@ -992,6 +992,7 @@
         <input id="tgCode" placeholder="הקוד שהגיע בטלגרם" inputmode="numeric" dir="ltr">
         <input id="tgPw" type="password" placeholder="סיסמת אימות דו-שלבי (רק אם יש)" dir="ltr" autocomplete="off">
         <button class="pbtn primary" id="tgVerify" type="button">✅ אשר</button>
+        <button class="pbtn" id="tgResend" type="button">🔁 שלח קוד שוב / כ-SMS</button>
       </div>
       <button class="pbtn" id="tgOut" type="button" hidden>🔌 נתק את החשבון</button>
     </div>
@@ -3700,6 +3701,12 @@
     $('tgVerify').onclick = async () => {
       try { await api({ action: 'tgLoginCode', code: $('tgCode').value, pw: $('tgPw').value }); $('tgPw').value = ''; tgLogLoad(true); }
       catch (e) { alert(e.message); }
+    };
+    $('tgResend').onclick = async () => {
+      $('tgResend').disabled = true;
+      try { await api({ action: 'tgLoginResend' }); toast('🔁 הקוד נשלח שוב'); tgLogLoad(true); }
+      catch (e) { alert(e.message); }
+      finally { setTimeout(() => { $('tgResend').disabled = false; }, 8000); }
     };
     $('tgOut').onclick = async () => { if (!confirm('לנתק את חשבון הטלגרם מהבוט?')) return; try { await api({ action: 'tgLogout' }); tgLogLoad(); } catch (e) { alert(e.message); } };
 
