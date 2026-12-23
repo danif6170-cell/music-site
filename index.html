@@ -981,8 +981,10 @@
     <div id="tgLogBox">
       <div id="tgLogStat" class="help"></div>
       <div id="tgLog1">
-        <input id="tgApiId" placeholder="api_id (מספר)" inputmode="numeric" dir="ltr">
-        <input id="tgApiHash" placeholder="api_hash" dir="ltr">
+        <div id="tgApiWrap">
+          <input id="tgApiId" placeholder="api_id (מספר)" inputmode="numeric" dir="ltr">
+          <input id="tgApiHash" placeholder="api_hash" dir="ltr">
+        </div>
         <input id="tgPhone" placeholder="+972501234567" dir="ltr" inputmode="tel">
         <button class="pbtn primary" id="tgSend" type="button">📨 שלח קוד</button>
       </div>
@@ -3686,6 +3688,7 @@
         : st.stage === 'error' ? '❌ ' + st.error : 'לא מחובר';
       $('tgLogStat').textContent = msg + (st.error && st.stage !== 'error' ? ' · ⚠️ ' + st.error : '');
       $('tgOut').hidden = !st.connected;
+      $('tgApiWrap').hidden = !!st.hasApi;   // ה-api כבר שמור – מבקשים רק טלפון וקוד
       $('tgLog1').hidden = st.connected || ['code', 'checking', 'password'].includes(st.stage);
       $('tgLog2').hidden = st.connected || !['code', 'checking', 'password'].includes(st.stage);
       if (poll && ['sending', 'checking'].includes(st.stage)) setTimeout(() => tgLogLoad(true), 4000);
