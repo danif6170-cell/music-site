@@ -1,5 +1,5 @@
 // בוט השירים – מאפשר התקנה כאפליקציה, התראות, ופתיחה מהירה של האתר
-const CACHE = 'music-bot-v1';
+const CACHE = 'music-bot-v2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'manifest.json', 'icon-192.png', 'icon-512.png'])).catch(() => {}));
   self.skipWaiting();
