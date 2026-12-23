@@ -539,6 +539,11 @@
     .tgacc-ch{display:block;width:100%;text-align:right;padding:10px 12px;margin:6px 0;border:1px solid #d1d5db;border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}
     .tga-media{position:relative;margin-top:8px}
     .tga-media img{max-width:100%;border-radius:10px;display:block}
+    .tga-media img,.tgpost img{cursor:zoom-in}
+    #imgBox{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;overflow:auto;touch-action:pinch-zoom}
+    #imgBox img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .15s;transform-origin:center;touch-action:pinch-zoom;user-select:none}
+    #imgBox img.zm{max-width:none;max-height:none;cursor:zoom-out;transform:scale(1)}
+    #imgBoxX{position:fixed;top:12px;left:12px;z-index:10000;background:rgba(0,0,0,.5);color:#fff;border:0;border-radius:50%;width:42px;height:42px;font-size:22px;cursor:pointer}
     .tga-play{position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:28px;cursor:pointer}
     .tgacc-ch .badge{background:#2563eb;color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
     .filecard{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;background:rgba(0,0,0,.04)}
@@ -865,6 +870,7 @@
     <button type="button" id="webVid" hidden>🎬 נגן את הסרטון שבכתבה</button>
     <iframe id="webFrame" sandbox="allow-same-origin allow-popups allow-forms" referrerpolicy="no-referrer"></iframe>
     <div id="rbWrap" hidden tabindex="0"><img id="rbImg" alt="" draggable="false"></div>
+    <div id="imgBox" hidden><button type="button" id="imgBoxX">✕</button><img id="imgBoxImg" alt=""></div>
     <div id="rbKeys" hidden><input id="rbType" placeholder="⌨️ הקלד כאן ושלח לאתר..." autocomplete="off"><button type="button" id="rbSend">שלח</button><button type="button" data-k="Enter">↵</button><button type="button" data-k="Backspace">⌫</button><button type="button" data-k="Tab">⇥</button><button type="button" id="rbVid" title="וידאו עם קול – הסרטון שבכתבה נפתח על כל המסך">🎬 וידאו</button><button type="button" id="rbSmooth" title="מנגן את הסרטון המקורי שבדף – חלק, עם קול (לא צילום מסך)">▶️ נגן חלק</button><button type="button" id="rbFocus" title="להגדיל את הסרטון שבכתבה / לחזור לכתבה">📺 רק הסרטון</button><button type="button" id="rbUp">▲</button><button type="button" id="rbDown">▼</button></div>
   </div>
   <div id="relayBox" hidden><div class="rlbox">
@@ -3256,6 +3262,16 @@
     }
     // תור טעינת תמונות (2 במקביל, כדי לא להציף)
     const TGQ = { q: [], run: 0 };
+    function zoomImg(src) {   // 🔍 הגדלת תמונה למסך מלא (כמו בטלגרם)
+      const box = $('imgBox'), im = $('imgBoxImg');
+      im.className = ''; im.src = src; box.hidden = false;
+    }
+    (function () {
+      const box = $('imgBox'), im = $('imgBoxImg');
+      $('imgBoxX').onclick = () => { box.hidden = true; im.src = ''; };
+      box.onclick = e => { if (e.target === box) { box.hidden = true; im.src = ''; } };
+      im.onclick = e => { e.stopPropagation(); im.classList.toggle('zm'); };   // טאפ מגדיל/מקטין; אפשר גם צביטה
+    })();
     function tgaImgQ(fn) { TGQ.q.push(fn); tgaImgNext(); }
     function tgaImgNext() { while (TGQ.run < 2 && TGQ.q.length) { const f = TGQ.q.shift(); TGQ.run++; f().finally(() => { TGQ.run--; tgaImgNext(); }); } }
     // 🎬 צפייה ישירה בסרטון מטלגרם – שרת הטלגרם משדר אותו לנגן
@@ -3342,6 +3358,7 @@
               const im = await tgwCall({ t: 'photo', peer: ch.u ? '@' + ch.u : ch.id, mid: p.id });
               ph.innerHTML = '';
               const img = document.createElement('img'); img.src = URL.createObjectURL(new Blob([unX(im.x)], { type: im.type || 'image/jpeg' }));
+              img.onclick = () => zoomImg(img.src);
               ph.appendChild(img);
             } catch (e) { ph.innerHTML = p.video ? '' : '<div class="muted">🖼️ התמונה לא נטענה</div>'; }
             if (p.video) {
@@ -3489,6 +3506,7 @@
                   // עברה בדיקה (בלי נשים) – מגיעה מקודדת מהשרת, מפענחים ומציגים
                   const img = document.createElement('img');
                   img.src = URL.createObjectURL(new Blob([unX(im.x)], { type: im.type || 'image/jpeg' }));
+                  img.style.cursor = 'zoom-in'; img.onclick = () => zoomImg(img.src);
                   d.appendChild(img);
                 } catch (e) {}
               }
