@@ -258,6 +258,7 @@
     .md code { background: rgba(0,0,0,.3); padding: 1px 5px; border-radius: 6px; font-size: 13px; }
     .md a { color: #93c5fd; }
     .aiimg { width: 100%; max-width: 420px; border-radius: 14px; margin-top: 10px; display: block; }
+    .aiimg,.waimg,.thumb{cursor:zoom-in}
     .thumb { max-width: 160px; border-radius: 12px; display: block; margin-top: 6px; }
     .srcs { margin-top: 8px; font-size: 12px; color: var(--muted); }
     .srcs a { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3271,6 +3272,10 @@
       $('imgBoxX').onclick = () => { box.hidden = true; im.src = ''; };
       box.onclick = e => { if (e.target === box) { box.hidden = true; im.src = ''; } };
       im.onclick = e => { e.stopPropagation(); im.classList.toggle('zm'); };   // טאפ מגדיל/מקטין; אפשר גם צביטה
+      document.addEventListener('click', e => {   // גם צ'אט ווואטסאפ: לחיצה על תמונה מגדילה
+        const t = e.target;
+        if (t && t.tagName === 'IMG' && /\b(aiimg|waimg|thumb)\b/.test(t.className) && t.src) zoomImg(t.src);
+      });
     })();
     function tgaImgQ(fn) { TGQ.q.push(fn); tgaImgNext(); }
     function tgaImgNext() { while (TGQ.run < 2 && TGQ.q.length) { const f = TGQ.q.shift(); TGQ.run++; f().finally(() => { TGQ.run--; tgaImgNext(); }); } }
@@ -3644,7 +3649,7 @@
           (m.media === 'img' ? '<span class="wimg">🖼️ טוען תמונה...</span>' : m.media ? '<button type="button" class="pbtn wfile">' + (m.media === 'audio' ? '▶️ הודעה קולית' : '📎 ' + waEsc(m.fname)) + '</button>' : '') +
           '<small>' + waTime(m.t) + (m.me ? (m.pending ? ' 🕓' : m.err ? ' ❗ לא נשלח' : ' ✓') : '') + '</small></div>').join('');
         box.querySelectorAll('.wm[data-k="img"]').forEach(async d => {
-          try { const u = await waMediaEl({ fid: d.dataset.f }); const s = d.querySelector('.wimg'); if (s) s.outerHTML = '<img src="' + u + '">'; } catch (e) {}
+          try { const u = await waMediaEl({ fid: d.dataset.f }); const s = d.querySelector('.wimg'); if (s) s.outerHTML = '<img class="waimg" src="' + u + '">'; } catch (e) {}
         });
         box.querySelectorAll('.wfile').forEach(b => b.onclick = async () => {
           const d = b.closest('.wm'); b.disabled = true; b.textContent = '⏳';
